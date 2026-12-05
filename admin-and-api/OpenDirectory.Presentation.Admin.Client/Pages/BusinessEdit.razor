@@ -1,0 +1,706 @@
+@page "/businesses/new"
+@page "/businesses/{Id}"
+@inject IBusinessesApi Api
+@inject ICatalogApi Catalog
+@inject IUsersApi Users
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+
+<PageTitle>@(IsNew ? "New business" : _detail?.Name ?? "Business") · Open Business Directory</PageTitle>
+
+<MudBreadcrumbs Items="_crumbs" Class="pa-0 mb-2" />
+
+@if (_loading)
+{
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="420px" />
+}
+else if (_loadError is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_loadError</MudAlert>
+    <MudButton Class="mt-3" Href="businesses" StartIcon="@Icons.Material.Filled.ArrowBack">Back to businesses</MudButton>
+}
+else
+{
+    <div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+        <div class="d-flex align-center gap-3">
+            <PageHeading Title="@(IsNew ? "New business" : _model.Name)" Subtitle="@(IsNew ? "Listings created by an administrator are published immediately." : $"{_detail!.CategoryNameEn} · created {Format.Day(_detail.CreatedAt)}")" />
+            @if (_detail is not null) { <StatusChip Status="@_detail.Status" /> }
+        </div>
+        @if (_detail is not null)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                @if (_detail.Status != nameof(BusinessStatus.Approved))
+                {
+                    <MudButton Color="Color.Success" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.CheckCircle" OnClick="() => SetStatusAsync(BusinessStatus.Approved)" Disabled="_busy">Approve</MudButton>
+                }
+                @if (_detail.Status == nameof(BusinessStatus.Pending))
+                {
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Cancel" OnClick="() => SetStatusAsync(BusinessStatus.Rejected)" Disabled="_busy">Reject</MudButton>
+                }
+                @if (_detail.Status == nameof(BusinessStatus.Approved))
+                {
+                    <MudButton Color="Color.Warning" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Block" OnClick="() => SetStatusAsync(BusinessStatus.Disabled)" Disabled="_busy">Disable listing</MudButton>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="() => _error = null">@_error</MudAlert>
+    }
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="@(ShowRightPanel ? 8 : 12)">
+            <MudPaper Class="pa-5" Elevation="1">
+                <MudForm @ref="_form" Spacing="2">
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title">Basic information</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" md="8">
+                            <MudTextField @bind-Value="_model.Name" Label="Name" Variant="Variant.Outlined" Required="true"
+                                          RequiredError="Name is required" MaxLength="200" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudSelect T="string" @bind-Value="_model.CategoryId" Label="Category" Variant="Variant.Outlined" Required="true"
+                                       RequiredError="Choose a category" Validation="@((Func<string, string?>)(v => string.IsNullOrWhiteSpace(v) ? "Choose a category" : null))">
+                                @foreach (var category in _categories)
+                                {
+                                    <MudSelectItem Value="@category.Id">@category.NameEn</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="_model.Description" Label="Description" Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto" MaxLength="4000" Counter="4000" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Contact</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Phone" Label="Phone" Variant="Variant.Outlined" MaxLength="50" /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Email" Label="Email" InputType="InputType.Email" Variant="Variant.Outlined" MaxLength="256" /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Website" Label="Website" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://" /></MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Header image</MudText>
+                            <InputFile OnChange="OnBannerSelectedAsync" accept="image/*" disabled="@_busy" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Logo image</MudText>
+                            <InputFile OnChange="OnLogoSelectedAsync" accept="image/*" disabled="@_busy" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Social links</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" md="6"><MudTextField @bind-Value="_model.FacebookUrl" Label="Facebook" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://facebook.com/..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Custom.Brands.Facebook" /></MudItem>
+                        <MudItem xs="12" md="6"><MudTextField @bind-Value="_model.InstagramUrl" Label="Instagram" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://instagram.com/..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Custom.Brands.Instagram" /></MudItem>
+                        <MudItem xs="12" md="6"><MudTextField @bind-Value="_model.TiktokUrl" Label="TikTok" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://tiktok.com/@@..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.MusicNote" /></MudItem>
+                        <MudItem xs="12" md="6"><MudTextField @bind-Value="_model.YoutubeUrl" Label="YouTube" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://youtube.com/..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Custom.Brands.YouTube" /></MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Location</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12"><MudTextField @bind-Value="_model.Address" Label="Address" Variant="Variant.Outlined" MaxLength="500" /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.City" Label="City" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.State" Label="State / region" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudSelect T="string" @bind-Value="_model.CountryCode" Label="Country" Variant="Variant.Outlined" Required="true"
+                                       RequiredError="Choose a country">
+                                @foreach (var country in _countries)
+                                {
+                                    <MudSelectItem Value="@country.Code">@country.NameEn (@country.Code)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="_model.MapLocationUrl" @bind-Value:after="OnMapLocationChangedAsync" Label="Map location URL" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://maps.google.com/... or https://maps.apple.com/..." Immediate="true" DebounceInterval="500" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Gallery</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Upload one or multiple images</MudText>
+                            <InputFile OnChange="OnGallerySelectedAsync" accept="image/*" multiple disabled="@_busy" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">Large files are automatically resized to 1 MB before upload.</MudText>
+                            @if (_galleryUploading)
+                            {
+                                <MudProgressLinear Class="mt-2" Indeterminate="true" />
+                            }
+
+                            @if (_galleryPreviewUrls.Count > 0)
+                            {
+                                <div class="obd-gallery-grid">
+                                    @for (var i = 0; i < _galleryPreviewUrls.Count; i++)
+                                    {
+                                        var index = i;
+                                        <div class="obd-gallery-item">
+                                            <MudIconButton Class="obd-gallery-delete"
+                                                           Icon="@Icons.Material.Filled.Close"
+                                                           Size="Size.Small"
+                                                           Color="Color.Error"
+                                                           Variant="Variant.Filled"
+                                                           OnClick="() => RemoveGalleryImage(index)" />
+                                            <button type="button" class="obd-gallery-card" @onclick="() => OpenGalleryDialog(index)">
+                                                <img class="obd-gallery-thumb" src="@_galleryPreviewUrls[index]" alt="Gallery image @(index + 1)" />
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </MudItem>
+                    </MudGrid>
+                </MudForm>
+
+                <MudDivider Class="my-5" />
+                <div class="d-flex justify-space-between">
+                    <MudButton Href="businesses" StartIcon="@Icons.Material.Filled.ArrowBack">Back</MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_busy">
+                        @(IsNew ? "Create business" : "Save changes")
+                    </MudButton>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        @if (ShowRightPanel)
+        {
+            <MudItem xs="12" lg="4">
+                <MudStack Spacing="3">
+                    @if (_detail is not null && !string.IsNullOrWhiteSpace(_detail.BannerImageUrl))
+                    {
+                        <MudPaper Elevation="1" Class="overflow-hidden">
+                            <MudImage Src="@(_bannerPreviewUrl ?? _detail.BannerImageUrl)" Alt="@_detail.Name" Fluid="true" ObjectFit="ObjectFit.Cover" Style="width:100%;max-height:220px" />
+                        </MudPaper>
+                    }
+                    @if (_detail is not null && !string.IsNullOrWhiteSpace(_detail.LogoImageUrl))
+                    {
+                        <MudPaper Elevation="1" Class="pa-4 d-flex justify-center">
+                            <MudAvatar Size="Size.Large" Square="true" Variant="Variant.Outlined">
+                                <MudImage Src="@(_logoPreviewUrl ?? _detail.LogoImageUrl)" Alt="@_detail.Name" ObjectFit="ObjectFit.Contain" />
+                            </MudAvatar>
+                        </MudPaper>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_model.MapLocationUrl))
+                    {
+                        <MudPaper Elevation="1" Class="pa-4">
+                            <MudText Typo="Typo.subtitle1" Class="obd-card-title mb-2">Map location</MudText>
+                            @if (_mapPreviewLoading)
+                            {
+                                <div class="d-flex align-center gap-2 mb-2">
+                                    <MudProgressCircular Size="Size.Small" Color="Color.Primary" Indeterminate="true" />
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Loading map preview...</MudText>
+                                </div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(_mapPreviewUrl))
+                            {
+                                <MudImage Src="@_mapPreviewUrl" Alt="Map preview" Fluid="true" ObjectFit="ObjectFit.Cover" Style="width:100%;max-height:180px;border-radius:12px" />
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Preview is unavailable for this map link.</MudText>
+                            }
+                            <MudButton Class="mt-3" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Map" Href="@_model.MapLocationUrl" Target="_blank" Rel="noopener noreferrer">
+                                Open map
+                            </MudButton>
+                        </MudPaper>
+                    }
+
+                    @if (_detail is not null)
+                    {
+                        <MudPaper Class="pa-4" Elevation="1">
+                            <MudText Typo="Typo.subtitle1" Class="obd-card-title mb-2">Engagement</MudText>
+                            <div class="d-flex justify-space-between mb-1"><span>Rating</span><strong>@(_detail.RatingCount > 0 ? $"{Format.Rating(_detail.RatingAvg)} ({_detail.RatingCount})" : "—")</strong></div>
+                            <div class="d-flex justify-space-between mb-1"><span>Likes</span><strong>@Format.Number(_detail.LikeCount)</strong></div>
+                            <div class="d-flex justify-space-between"><span>Favorites</span><strong>@Format.Number(_detail.FavoriteCount)</strong></div>
+                        </MudPaper>
+
+                        <MudPaper Class="pa-4" Elevation="1">
+                            <MudText Typo="Typo.subtitle1" Class="obd-card-title mb-2">Owner</MudText>
+                            @if (_owner is not null)
+                            {
+                                <div class="d-flex align-center gap-3">
+                                    <MudAvatar Size="Size.Small" Color="Color.Primary">@JwtParser.Initials(_owner.DisplayName)</MudAvatar>
+                                    <div>
+                                        <div>@_owner.DisplayName</div>
+                                        <MudText Class="mud-text-secondary" Typo="Typo.caption">@_owner.Email</MudText>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <MudText Class="mud-text-secondary" Typo="Typo.caption">@_detail.OwnerUserId</MudText>
+                            }
+                        </MudPaper>
+
+                        <MudPaper Class="pa-4" Elevation="1">
+                            <MudText Typo="Typo.subtitle1" Class="obd-card-title mb-2">Latest reviews</MudText>
+                            @if (_ratings is null)
+                            {
+                                <MudProgressLinear Indeterminate="true" />
+                            }
+                            else if (_ratings.Items.Count == 0)
+                            {
+                                <MudText Class="mud-text-secondary" Typo="Typo.body2">No reviews yet.</MudText>
+                            }
+                            else
+                            {
+                                @foreach (var r in _ratings.Items)
+                                {
+                                    <div class="mb-3">
+                                        <div class="d-flex align-center justify-space-between">
+                                            <strong>@r.UserDisplayName</strong>
+                                            <MudRating ReadOnly="true" SelectedValue="r.Rating" Size="Size.Small" />
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(r.Comment))
+                                        {
+                                            <MudText Typo="Typo.body2">@r.Comment</MudText>
+                                        }
+                                        <MudText Class="mud-text-secondary" Typo="Typo.caption">@Format.Relative(r.CreatedAt)</MudText>
+                                    </div>
+                                }
+                                @if (_ratings.TotalCount > _ratings.Items.Count)
+                                {
+                                    <MudText Class="mud-text-secondary" Typo="Typo.caption">Showing latest @_ratings.Items.Count of @_ratings.TotalCount.</MudText>
+                                }
+                            }
+                        </MudPaper>
+
+                        <MudPaper Class="pa-4" Elevation="0" Outlined="true" Style="border-color: var(--mud-palette-error)">
+                            <MudText Typo="Typo.subtitle1" Color="Color.Error" Class="obd-card-title mb-1">Danger zone</MudText>
+                            <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">Deleting removes the listing with its likes, favorites and ratings. Disable it instead to hide it temporarily.</MudText>
+                            <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync" Disabled="_busy">Delete business</MudButton>
+                        </MudPaper>
+                    }
+                </MudStack>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+    private const long MaxGalleryInputBytes = 15 * 1024 * 1024;
+    private const long MaxGalleryUploadBytes = 1 * 1024 * 1024;
+
+    private MudForm _form = default!;
+    private List<BreadcrumbItem> _crumbs = [];
+    private IReadOnlyList<CategoryDto> _categories = [];
+    private IReadOnlyList<CountryDto> _countries = [];
+    private BusinessDetailDto? _detail;
+    private AdminUserDto? _owner;
+    private PagedResult<RatingDto>? _ratings;
+    private FormModel _model = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _loadError;
+    private string? _error;
+    private string? _bannerPreviewUrl;
+    private string? _logoPreviewUrl;
+    private readonly List<string> _galleryPreviewUrls = [];
+    private bool _galleryUploading;
+    private string? _mapPreviewUrl;
+    private bool _mapPreviewLoading;
+    private int _mapPreviewRequestId;
+
+    [Parameter] public string? Id { get; set; }
+
+    private bool IsNew => Id is null;
+    private bool ShowRightPanel => _detail is not null || !string.IsNullOrWhiteSpace(_model.MapLocationUrl);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _crumbs =
+        [
+            new BreadcrumbItem("Dashboard", href: ""),
+            new BreadcrumbItem("Businesses", href: "businesses"),
+            new BreadcrumbItem(IsNew ? "New" : "Details", href: null, disabled: true)
+        ];
+
+        _loading = true;
+        _loadError = null;
+        _error = null;
+        _detail = null;
+        _owner = null;
+        _ratings = null;
+        _bannerPreviewUrl = null;
+        _logoPreviewUrl = null;
+        _galleryPreviewUrls.Clear();
+        _galleryUploading = false;
+        _mapPreviewUrl = null;
+        _mapPreviewLoading = false;
+        _mapPreviewRequestId = 0;
+        try
+        {
+            _categories = await Catalog.CategoriesAsync();
+            _countries = await Catalog.CountriesAsync();
+
+            if (!string.IsNullOrEmpty(Id))
+            {
+                Apply(await Api.GetAsync(Id));
+                _loading = false;
+                await LoadSideDataAsync(Id);
+            }
+            else
+            {
+                _model = new FormModel { CountryCode = _countries.FirstOrDefault()?.Code ?? string.Empty };
+            }
+        }
+        catch (ApiException ex)
+        {
+            _loadError = ex.IsNotFound ? "This business does not exist (anymore)." : ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // Owner and reviews are secondary; failures there must not block editing.
+    private async Task LoadSideDataAsync(string id)
+    {
+        if (_detail is null) return;
+        try { _owner = await Users.GetAsync(_detail.OwnerUserId); } catch (ApiException) { }
+        try { _ratings = await Api.RatingsAsync(id, 1, 5); } catch (ApiException) { _ratings = new PagedResult<RatingDto>([], 1, 5, 0); }
+        StateHasChanged();
+    }
+
+    private void Apply(BusinessDetailDto detail)
+    {
+        _detail = detail;
+        _bannerPreviewUrl = detail.BannerImageUrl;
+        _logoPreviewUrl = detail.LogoImageUrl;
+        _galleryPreviewUrls.Clear();
+        _galleryPreviewUrls.AddRange(detail.GalleryImageUrls);
+        _ = LoadMapPreviewAsync(detail.MapLocationUrl);
+        _model = new FormModel
+        {
+            Name = detail.Name,
+            CategoryId = detail.CategoryId,
+            Description = detail.Description,
+            Phone = detail.Phone,
+            Email = detail.Email,
+            Website = detail.Website,
+            FacebookUrl = detail.FacebookUrl,
+            InstagramUrl = detail.InstagramUrl,
+            TiktokUrl = detail.TiktokUrl,
+            YoutubeUrl = detail.YoutubeUrl,
+            Address = detail.Address,
+            City = detail.City,
+            State = detail.State,
+            CountryCode = detail.CountryCode,
+            MapLocationUrl = detail.MapLocationUrl,
+            BannerImageUrl = detail.BannerImageUrl,
+            LogoImageUrl = detail.LogoImageUrl,
+            GalleryImageUrls = detail.GalleryImageUrls.ToList()
+        };
+    }
+
+    private Task OnMapLocationChangedAsync() => LoadMapPreviewAsync(_model.MapLocationUrl);
+
+    private async Task LoadMapPreviewAsync(string? mapLocationUrl)
+    {
+        var requestId = ++_mapPreviewRequestId;
+        _mapPreviewUrl = null;
+        _mapPreviewLoading = false;
+        if (string.IsNullOrWhiteSpace(mapLocationUrl))
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        _mapPreviewLoading = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var preview = await Api.MapPreviewAsync(mapLocationUrl);
+            if (requestId != _mapPreviewRequestId)
+                return;
+
+            _mapPreviewUrl = preview.ImageUrl;
+        }
+        catch (ApiException)
+        {
+            if (requestId != _mapPreviewRequestId)
+                return;
+
+            _mapPreviewUrl = null;
+        }
+        finally
+        {
+            if (requestId == _mapPreviewRequestId)
+                _mapPreviewLoading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task OnBannerSelectedAsync(InputFileChangeEventArgs args) => UploadMediaAsync(args, BusinessMediaKind.Banner);
+
+    private Task OnLogoSelectedAsync(InputFileChangeEventArgs args) => UploadMediaAsync(args, BusinessMediaKind.Logo);
+
+    private async Task OnGallerySelectedAsync(InputFileChangeEventArgs args)
+    {
+        var files = args.GetMultipleFiles();
+        if (files.Count == 0)
+            return;
+
+        _galleryUploading = true;
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            foreach (var file in files)
+            {
+                if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    Snackbar.Add($"Skipped {file.Name}: only image files are allowed.", Severity.Warning);
+                    continue;
+                }
+
+                byte[] originalBytes;
+                try
+                {
+                    await using var readStream = file.OpenReadStream(MaxGalleryInputBytes);
+                    await using var memory = new MemoryStream();
+                    await readStream.CopyToAsync(memory);
+                    originalBytes = memory.ToArray();
+                }
+                catch (IOException)
+                {
+                    Snackbar.Add($"Skipped {file.Name}: file is too large to process.", Severity.Warning);
+                    continue;
+                }
+
+                var resizedBytes = await Js.InvokeAsync<byte[]>("OpenDirectory.image.resizeToMaxBytes", originalBytes, MaxGalleryUploadBytes);
+
+                if (resizedBytes.Length > MaxGalleryUploadBytes)
+                {
+                    Snackbar.Add($"Skipped {file.Name}: could not shrink image to 1 MB.", Severity.Warning);
+                    continue;
+                }
+
+                var contentType = IsJpeg(resizedBytes) ? "image/jpeg" : file.ContentType;
+                await using var uploadStream = new MemoryStream(resizedBytes);
+                var uploaded = await Api.UploadMediaAsync(BusinessMediaKind.Gallery, file.Name, contentType, uploadStream);
+
+                _model.GalleryImageUrls ??= [];
+                _model.GalleryImageUrls.Add(uploaded.ObjectName);
+                _galleryPreviewUrls.Add(uploaded.SignedUrl);
+            }
+
+            Snackbar.Add("Gallery upload finished.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _galleryUploading = false;
+            _busy = false;
+        }
+    }
+
+    private async Task OpenGalleryDialog(int startIndex)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(GalleryViewerDialog.Images)] = _galleryPreviewUrls.ToList(),
+            [nameof(GalleryViewerDialog.InitialIndex)] = startIndex
+        };
+        var options = new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraLarge,
+            FullWidth = true,
+            CloseOnEscapeKey = true
+        };
+
+        await Dialogs.ShowAsync<GalleryViewerDialog>("Gallery", parameters, options);
+    }
+
+    private void RemoveGalleryImage(int index)
+    {
+        if (index < 0 || index >= _galleryPreviewUrls.Count)
+            return;
+
+        _galleryPreviewUrls.RemoveAt(index);
+        if (_model.GalleryImageUrls.Count > index)
+            _model.GalleryImageUrls.RemoveAt(index);
+    }
+
+    private static bool IsJpeg(IReadOnlyList<byte> bytes) =>
+        bytes.Count > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+
+    private async Task UploadMediaAsync(InputFileChangeEventArgs args, BusinessMediaKind kind)
+    {
+        var file = args.File;
+        if (file is null)
+            return;
+
+        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            Snackbar.Add("Please select an image file.", Severity.Error);
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxImageBytes);
+            var uploaded = await Api.UploadMediaAsync(kind, file.Name, file.ContentType, stream);
+            if (kind == BusinessMediaKind.Banner)
+            {
+                _model.BannerImageUrl = uploaded.ObjectName;
+                _bannerPreviewUrl = uploaded.SignedUrl;
+                if (_detail is not null)
+                    _detail = _detail with { BannerImageUrl = uploaded.SignedUrl };
+            }
+            else
+            {
+                _model.LogoImageUrl = uploaded.ObjectName;
+                _logoPreviewUrl = uploaded.SignedUrl;
+                if (_detail is not null)
+                    _detail = _detail with { LogoImageUrl = uploaded.SignedUrl };
+            }
+
+            Snackbar.Add($"{(kind == BusinessMediaKind.Banner ? "Header" : "Logo")} image uploaded.", Severity.Success);
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Selected image is too large. Maximum allowed size is 5 MB.", Severity.Error);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (_detail is null)
+            {
+                var created = await Api.CreateAsync(new CreateBusinessRequest
+                {
+                    Name = _model.Name, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    Email = _model.Email, Website = _model.Website,
+                    FacebookUrl = _model.FacebookUrl, InstagramUrl = _model.InstagramUrl, TiktokUrl = _model.TiktokUrl, YoutubeUrl = _model.YoutubeUrl,
+                    Address = _model.Address, City = _model.City,
+                    State = _model.State, CountryCode = _model.CountryCode, MapLocationUrl = _model.MapLocationUrl,
+                    BannerImageUrl = _model.BannerImageUrl, LogoImageUrl = _model.LogoImageUrl,
+                    GalleryImageUrls = _model.GalleryImageUrls
+                });
+                Snackbar.Add("Business created.", Severity.Success);
+                Navigation.NavigateTo($"businesses/{created.Id}");
+            }
+            else
+            {
+                var updated = await Api.UpdateAsync(_detail.Id, new UpdateBusinessRequest
+                {
+                    Name = _model.Name, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    Email = _model.Email, Website = _model.Website,
+                    FacebookUrl = _model.FacebookUrl, InstagramUrl = _model.InstagramUrl, TiktokUrl = _model.TiktokUrl, YoutubeUrl = _model.YoutubeUrl,
+                    Address = _model.Address, City = _model.City,
+                    State = _model.State, CountryCode = _model.CountryCode, MapLocationUrl = _model.MapLocationUrl,
+                    BannerImageUrl = _model.BannerImageUrl, LogoImageUrl = _model.LogoImageUrl,
+                    GalleryImageUrls = _model.GalleryImageUrls,
+                    RowVersion = _detail.RowVersion
+                });
+                Apply(updated);
+                Snackbar.Add("Changes saved.", Severity.Success);
+            }
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.IsConflict
+                ? "This business was changed by someone else. Reload the page to see the latest version before saving again."
+                : ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SetStatusAsync(BusinessStatus status)
+    {
+        if (_detail is null) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            _detail = await Api.UpdateStatusAsync(_detail.Id, new UpdateBusinessStatusRequest { Status = status, RowVersion = _detail.RowVersion });
+            Snackbar.Add($"Status changed to {status}.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.IsConflict ? "This business was changed by someone else. Reload the page and try again." : ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_detail is null) return;
+
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Delete business",
+            $"“{_detail.Name}” will be permanently deleted together with its likes, favorites and ratings.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true) return;
+
+        _busy = true;
+        try
+        {
+            await Api.DeleteAsync(_detail.Id);
+            Snackbar.Add("Business deleted.", Severity.Success);
+            Navigation.NavigateTo("businesses");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+            _busy = false;
+        }
+    }
+
+    private sealed class FormModel
+    {
+        public string Name { get; set; } = string.Empty;
+        public string CategoryId { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public string? Phone { get; set; }
+        public string? Email { get; set; }
+        public string? Website { get; set; }
+        public string? FacebookUrl { get; set; }
+        public string? InstagramUrl { get; set; }
+        public string? TiktokUrl { get; set; }
+        public string? YoutubeUrl { get; set; }
+        public string? Address { get; set; }
+        public string? City { get; set; }
+        public string? State { get; set; }
+        public string CountryCode { get; set; } = string.Empty;
+        public string? MapLocationUrl { get; set; }
+        public string? BannerImageUrl { get; set; }
+        public string? LogoImageUrl { get; set; }
+        public List<string> GalleryImageUrls { get; set; } = [];
+    }
+}

@@ -1,0 +1,115 @@
+@page "/login"
+@layout EmptyLayout
+@attribute [AllowAnonymous]
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · Open Business Directory</PageTitle>
+
+<MudPaper Elevation="8" Class="pa-8" Style="width:100%;max-width:420px;">
+    <div class="d-flex flex-column align-center mb-6">
+        <MudAvatar Color="Color.Primary" Size="Size.Large" Class="mb-3">
+            <MudIcon Icon="@Icons.Material.Filled.Storefront" />
+        </MudAvatar>
+        <MudText Typo="Typo.h5" Class="obd-card-title">Open Business Directory</MudText>
+        <MudText Class="mud-text-secondary" Typo="Typo.body2">Administration portal</MudText>
+    </div>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-4">@_error</MudAlert>
+    }
+
+    <MudForm @ref="_form" Spacing="2" @onkeydown="OnKeyDown">
+        <MudTextField @bind-Value="_email" Label="Email" InputType="InputType.Email" Variant="Variant.Outlined"
+                      Required="true" RequiredError="Email is required" Immediate="true" AutoFocus="true"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Email" autocomplete="username" />
+        <MudTextField @bind-Value="_password" Label="Password" InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                      Variant="Variant.Outlined" Required="true" RequiredError="Password is required" Immediate="true"
+                      Adornment="Adornment.End"
+                      AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                      OnAdornmentClick="() => _showPassword = !_showPassword" AdornmentAriaLabel="Show password"
+                      autocomplete="current-password" />
+    </MudForm>
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" Class="mt-6"
+               Disabled="_busy" OnClick="SignInAsync">
+        @if (_busy)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            <span>Signing in…</span>
+        }
+        else
+        {
+            <span>Sign in</span>
+        }
+    </MudButton>
+
+    <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-4 d-block mud-text-secondary">
+        Only administrator accounts can access this portal.
+    </MudText>
+</MudPaper>
+
+@code {
+    private MudForm _form = default!;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private bool _showPassword;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null && (await AuthState).User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo(SafeReturnUrl(), replace: true);
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SignInAsync();
+    }
+
+    private async Task SignInAsync()
+    {
+        if (_busy) return;
+
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Session.SignInAsync(_email.Trim(), _password);
+            Navigation.NavigateTo(SafeReturnUrl(), replace: true);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Code switch
+            {
+                "INVALID_CREDENTIALS" => "Invalid email or password.",
+                "ADMIN_REQUIRED" => "This account does not have administrator access.",
+                "USER_DISABLED" => "This account has been disabled.",
+                _ => ex.Display
+            };
+            _password = string.Empty;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Only allow in-app relative targets (prevents open redirects through the returnUrl parameter).
+    private string SafeReturnUrl()
+    {
+        var target = ReturnUrl?.TrimStart('/') ?? string.Empty;
+        return target.Contains("://") || target.StartsWith("//") || target.StartsWith("login", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : target;
+    }
+}

@@ -1,0 +1,126 @@
+using OpenDirectory.Domain.Enums;
+using OpenDirectory.Application.Contracts.Api;
+using OpenDirectory.Application.Contracts.Admin;
+using System.Net.Http.Headers;
+
+namespace OpenDirectory.Presentation.Admin.Client.Api;
+
+public interface IDashboardApi
+{
+    Task<DashboardDto> GetAsync(int days, CancellationToken ct = default);
+}
+
+public interface IUsersApi
+{
+    Task<PagedResult<AdminUserDto>> ListAsync(string? search, bool? isActive, UserRole? role, int page, int pageSize, CancellationToken ct = default);
+    Task<AdminUserDto> GetAsync(string id, CancellationToken ct = default);
+    Task<AdminUserDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct = default);
+    Task<AdminUserDto> UpdateAsync(string id, AdminUpdateUserRequest request, CancellationToken ct = default);
+    Task ResetPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct = default);
+}
+
+public interface IBusinessesApi
+{
+    Task<PagedResult<BusinessSummaryDto>> ListAsync(string? search, BusinessStatus? status, string? categoryId, string? countryCode, int page, int pageSize, CancellationToken ct = default);
+    Task<BusinessDetailDto> GetAsync(string id, CancellationToken ct = default);
+    Task<BusinessDetailDto> CreateAsync(CreateBusinessRequest request, CancellationToken ct = default);
+    Task<BusinessDetailDto> UpdateAsync(string id, UpdateBusinessRequest request, CancellationToken ct = default);
+    Task<BusinessDetailDto> UpdateStatusAsync(string id, UpdateBusinessStatusRequest request, CancellationToken ct = default);
+    Task<BusinessMediaUploadResponse> UploadMediaAsync(BusinessMediaKind kind, string fileName, string contentType, Stream content, CancellationToken ct = default);
+    Task<MapLinkPreviewResponse> MapPreviewAsync(string mapLocationUrl, CancellationToken ct = default);
+    Task DeleteAsync(string id, CancellationToken ct = default);
+    Task<PagedResult<RatingDto>> RatingsAsync(string id, int page, int pageSize, CancellationToken ct = default);
+}
+
+public interface ICatalogApi
+{
+    Task<IReadOnlyList<CategoryDto>> CategoriesAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CountryDto>> CountriesAsync(CancellationToken ct = default);
+}
+
+public interface IActivityApi
+{
+    Task<PagedResult<ActivityLogDto>> ListAsync(string? search, string? platform, DateTime? from, DateTime? to, int page, int pageSize, CancellationToken ct = default);
+}
+
+public sealed class DashboardApi(GatewayClient client) : IDashboardApi
+{
+    public Task<DashboardDto> GetAsync(int days, CancellationToken ct = default) =>
+        client.GetAsync<DashboardDto>($"dashboard?days={days}", ct);
+}
+
+public sealed class UsersApi(GatewayClient client) : IUsersApi
+{
+    public Task<PagedResult<AdminUserDto>> ListAsync(string? search, bool? isActive, UserRole? role, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<AdminUserDto>>("users" + GatewayClient.Query(
+            ("search", search), ("isActive", isActive), ("role", role), ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task<AdminUserDto> GetAsync(string id, CancellationToken ct = default) =>
+        client.GetAsync<AdminUserDto>($"users/{id}", ct);
+
+    public Task<AdminUserDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct = default) =>
+        client.PostAsync<AdminUserDto>("users", request, ct);
+
+    public Task<AdminUserDto> UpdateAsync(string id, AdminUpdateUserRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminUserDto>($"users/{id}", request, ct);
+
+    public Task ResetPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Post, $"users/{id}/reset-password", request, ct);
+}
+
+public sealed class BusinessesApi(GatewayClient client) : IBusinessesApi
+{
+    public Task<PagedResult<BusinessSummaryDto>> ListAsync(string? search, BusinessStatus? status, string? categoryId, string? countryCode, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<BusinessSummaryDto>>("businesses" + GatewayClient.Query(
+            ("search", search), ("status", status), ("categoryId", categoryId), ("countryCode", countryCode),
+            ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task<BusinessDetailDto> GetAsync(string id, CancellationToken ct = default) =>
+        client.GetAsync<BusinessDetailDto>($"businesses/{id}", ct);
+
+    public Task<BusinessDetailDto> CreateAsync(CreateBusinessRequest request, CancellationToken ct = default) =>
+        client.PostAsync<BusinessDetailDto>("businesses", request, ct);
+
+    public Task<BusinessDetailDto> UpdateAsync(string id, UpdateBusinessRequest request, CancellationToken ct = default) =>
+        client.PutAsync<BusinessDetailDto>($"businesses/{id}", request, ct);
+
+    public Task<BusinessDetailDto> UpdateStatusAsync(string id, UpdateBusinessStatusRequest request, CancellationToken ct = default) =>
+        client.PutAsync<BusinessDetailDto>($"businesses/{id}/status", request, ct);
+
+    public async Task<BusinessMediaUploadResponse> UploadMediaAsync(BusinessMediaKind kind, string fileName, string contentType, Stream content, CancellationToken ct = default)
+    {
+        using var multipart = new MultipartFormDataContent();
+        multipart.Add(new StringContent(kind.ToString()), "kind");
+
+        var streamContent = new StreamContent(content);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+        multipart.Add(streamContent, "file", fileName);
+
+        return await client.PostMultipartAsync<BusinessMediaUploadResponse>("businesses/media", multipart, ct);
+    }
+
+    public Task<MapLinkPreviewResponse> MapPreviewAsync(string mapLocationUrl, CancellationToken ct = default) =>
+        client.GetAsync<MapLinkPreviewResponse>("businesses/map-preview" + GatewayClient.Query(("url", mapLocationUrl)), ct);
+
+    public Task DeleteAsync(string id, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Delete, $"businesses/{id}", null, ct);
+
+    public Task<PagedResult<RatingDto>> RatingsAsync(string id, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<RatingDto>>($"businesses/{id}/ratings?page={page}&pageSize={pageSize}", ct);
+}
+
+public sealed class CatalogApi(GatewayClient client) : ICatalogApi
+{
+    public Task<IReadOnlyList<CategoryDto>> CategoriesAsync(CancellationToken ct = default) =>
+        client.GetAsync<IReadOnlyList<CategoryDto>>("catalog/categories", ct);
+
+    public Task<IReadOnlyList<CountryDto>> CountriesAsync(CancellationToken ct = default) =>
+        client.GetAsync<IReadOnlyList<CountryDto>>("catalog/countries", ct);
+}
+
+public sealed class ActivityApi(GatewayClient client) : IActivityApi
+{
+    public Task<PagedResult<ActivityLogDto>> ListAsync(string? search, string? platform, DateTime? from, DateTime? to, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<ActivityLogDto>>("activity" + GatewayClient.Query(
+            ("search", search), ("platform", platform), ("from", from), ("to", to), ("page", page), ("pageSize", pageSize)), ct);
+}

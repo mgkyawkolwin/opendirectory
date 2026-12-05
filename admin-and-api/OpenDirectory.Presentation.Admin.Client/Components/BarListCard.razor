@@ -1,0 +1,25 @@
+<MudPaper Class="pa-4 h-100" Elevation="1">
+    <MudText Typo="Typo.subtitle1" Class="obd-card-title mb-3">@Title</MudText>
+
+    @if (Items.Count == 0)
+    {
+        <div class="obd-chart-empty"><MudText Typo="Typo.body2">No data</MudText></div>
+    }
+    else
+    {
+        var max = Math.Max(1, Items.Max(i => i.Value));
+        foreach (var item in Items)
+        {
+            <div class="obd-bar-row">
+                <span class="obd-truncate" title="@item.Label">@item.Label</span>
+                <div class="obd-bar-track"><div class="obd-bar-fill" style="width:@((item.Value * 100d / max).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+                <strong>@Format.Number(item.Value)</strong>
+            </div>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<LabelValue> Items { get; set; } = [];
+}

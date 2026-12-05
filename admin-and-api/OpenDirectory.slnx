@@ -1,0 +1,31 @@
+<Solution>
+  <Folder Name="/Domain/">
+    <Project Path="OpenDirectory.Domain/OpenDirectory.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Application/">
+    <Project Path="OpenDirectory.Application/OpenDirectory.Application.csproj" />
+    <Project Path="OpenDirectory.Application.Contracts.Api/OpenDirectory.Application.Contracts.Api.csproj" />
+    <Project Path="OpenDirectory.Application.Contracts.Admin/OpenDirectory.Application.Contracts.Admin.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure/">
+    <Project Path="OpenDirectory.Infrastructure.Persistence/OpenDirectory.Infrastructure.Persistence.csproj" />
+    <Project Path="OpenDirectory.Infrastructure/OpenDirectory.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Presentation/">
+    <Project Path="OpenDirectory.Presentation.Api/OpenDirectory.Presentation.Api.csproj" />
+    <Project Path="OpenDirectory.Presentation.Web.Shared/OpenDirectory.Presentation.Web.Shared.csproj" />
+    <Project Path="OpenDirectory.Presentation.Admin.Host/OpenDirectory.Presentation.Admin.Host.csproj" />
+    <Project Path="OpenDirectory.Presentation.Admin.Client/OpenDirectory.Presentation.Admin.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="../tests/OpenDirectory.Domain.Tests/OpenDirectory.Domain.Tests.csproj" />
+    <Project Path="../tests/OpenDirectory.Application.Tests/OpenDirectory.Application.Tests.csproj" />
+    <Project Path="../tests/OpenDirectory.Api.IntegrationTests/OpenDirectory.Api.IntegrationTests.csproj" />
+    <Project Path="../tests/OpenDirectory.Admin.Tests/OpenDirectory.Admin.Tests.csproj" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="../docs/adr/0001-solution-structure.md" />
+    <File Path="../docs/admin/README.md" />
+    <File Path="../docs/admin/requirement.md" />
+  </Folder>
+</Solution>

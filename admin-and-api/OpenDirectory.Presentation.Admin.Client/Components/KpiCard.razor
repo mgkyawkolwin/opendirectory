@@ -1,0 +1,41 @@
+<MudPaper Class="obd-kpi pa-4" Elevation="1" Style="@($"border-left-color: var(--mud-palette-{ColorName});")">
+    <div class="d-flex justify-space-between align-start">
+        <div>
+            <MudText Class="mud-text-secondary" Typo="Typo.overline">@Title</MudText>
+            <MudText Typo="Typo.h4" Class="obd-kpi-value">@Value</MudText>
+        </div>
+        <MudAvatar Color="Color" Variant="Variant.Outlined" Size="Size.Medium" Class="obd-kpi-icon">
+            <MudIcon Icon="@Icon" />
+        </MudAvatar>
+    </div>
+    <div class="d-flex align-center mt-2" style="min-height:24px">
+        @if (Delta is { } delta)
+        {
+            <MudIcon Icon="@(delta >= 0 ? Icons.Material.Filled.TrendingUp : Icons.Material.Filled.TrendingDown)"
+                     Color="@(delta >= 0 ? Color.Success : Color.Error)" Size="Size.Small" Class="mr-1" />
+            <MudText Typo="Typo.caption" Color="@(delta >= 0 ? Color.Success : Color.Error)" Class="mr-2">
+                @(delta >= 0 ? "+" : "")@delta.ToString("0.#")%
+            </MudText>
+        }
+        <MudText Class="mud-text-secondary" Typo="Typo.caption">@Caption</MudText>
+    </div>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string Icon { get; set; } = Icons.Material.Filled.Info;
+    [Parameter] public Color Color { get; set; } = Color.Primary;
+    [Parameter] public double? Delta { get; set; }
+    [Parameter] public string? Caption { get; set; }
+
+    private string ColorName => Color switch
+    {
+        Color.Secondary => "secondary",
+        Color.Success => "success",
+        Color.Warning => "warning",
+        Color.Error => "error",
+        Color.Info => "info",
+        _ => "primary"
+    };
+}

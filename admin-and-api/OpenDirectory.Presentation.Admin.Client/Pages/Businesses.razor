@@ -1,0 +1,243 @@
+@page "/businesses"
+@inject IBusinessesApi Api
+@inject ICatalogApi Catalog
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Businesses · Open Business Directory</PageTitle>
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+    <PageHeading Title="Businesses" Subtitle="Review, edit and moderate directory listings" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddBusiness" Href="businesses/new">New business</MudButton>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" Variant="Variant.Outlined">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="d-flex flex-wrap align-center obd-table-toolbar" style="width:100%;gap:12px">
+            <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search name, description or city" Immediate="true" DebounceInterval="400"
+                          OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+            <div style="width:150px"><MudSelect T="string" Value="_status" ValueChanged="OnStatusChanged" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="@("all")">All</MudSelectItem>
+                @foreach (var status in Enum.GetNames<BusinessStatus>())
+                {
+                    <MudSelectItem Value="@status">@status</MudSelectItem>
+                }
+            </MudSelect></div>
+            <div style="width:190px"><MudSelect T="string" Value="_categoryId" ValueChanged="OnCategoryChanged" Label="Category" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem T="string" Value="@string.Empty">All categories</MudSelectItem>
+                @foreach (var category in _categories)
+                {
+                    <MudSelectItem T="string" Value="@category.Id">@category.NameEn</MudSelectItem>
+                }
+            </MudSelect></div>
+            <div style="width:170px"><MudSelect T="string" Value="_country" ValueChanged="OnCountryChanged" Label="Country" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem T="string" Value="@string.Empty">All countries</MudSelectItem>
+                @foreach (var country in _countries)
+                {
+                    <MudSelectItem T="string" Value="@country.Code">@country.NameEn</MudSelectItem>
+                }
+            </MudSelect></div>
+            <MudSpacer />
+            <MudTooltip Text="Reload"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" aria-label="Reload" /></MudTooltip>
+        </div>
+</MudPaper>
+
+<MudTable T="BusinessSummaryDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+          RowClass="obd-clickable" OnRowClick="args => Open(args.Item!)">
+    <HeaderContent>
+        <MudTh>Business</MudTh>
+        <MudTh>Category</MudTh>
+        <MudTh>Location</MudTh>
+        <MudTh>Rating</MudTh>
+        <MudTh>Likes</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh Style="text-align:right">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="b">
+        <MudTd DataLabel="Business">
+            <div class="d-flex align-center gap-3">
+                <MudAvatar Size="Size.Medium" Variant="Variant.Outlined" Square="true" Color="Color.Primary">
+                    @if (!string.IsNullOrWhiteSpace(b.LogoImageUrl))
+                    {
+                        <MudImage Src="@b.LogoImageUrl" Alt="" ObjectFit="ObjectFit.Cover" />
+                    }
+                    else if (!string.IsNullOrWhiteSpace(b.BannerImageUrl))
+                    {
+                        <MudImage Src="@b.BannerImageUrl" Alt="" ObjectFit="ObjectFit.Cover" />
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Storefront" />
+                    }
+                </MudAvatar>
+                <span class="obd-truncate">@b.Name</span>
+            </div>
+        </MudTd>
+        <MudTd DataLabel="Category">@b.CategoryNameEn</MudTd>
+        <MudTd DataLabel="Location">@(string.IsNullOrWhiteSpace(b.City) ? b.CountryCode : $"{b.City}, {b.CountryCode}")</MudTd>
+        <MudTd DataLabel="Rating">
+            @if (b.RatingCount > 0)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Warning" Style="vertical-align:text-bottom" />
+                <span>@Format.Rating(b.RatingAvg)</span>
+                <MudText Class="mud-text-secondary" Typo="Typo.caption" Inline="true">(@b.RatingCount)</MudText>
+            }
+            else
+            {
+                <MudText Class="mud-text-secondary" Typo="Typo.caption">No ratings</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Likes">@Format.Number(b.LikeCount)</MudTd>
+        <MudTd DataLabel="Status"><StatusChip Status="@b.Status" /></MudTd>
+        <MudTd DataLabel="Actions" Style="text-align:right; white-space:nowrap">
+            <div @onclick:stopPropagation="true" style="display:inline-block">
+            @if (b.Status != nameof(BusinessStatus.Approved))
+            {
+                <MudTooltip Text="Approve">
+                    <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small"
+                                   OnClick="() => SetStatusAsync(b, BusinessStatus.Approved)" aria-label="Approve" />
+                </MudTooltip>
+            }
+            @if (b.Status == nameof(BusinessStatus.Pending))
+            {
+                <MudTooltip Text="Reject">
+                    <MudIconButton Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small"
+                                   OnClick="() => SetStatusAsync(b, BusinessStatus.Rejected)" aria-label="Reject" />
+                </MudTooltip>
+            }
+            @if (b.Status == nameof(BusinessStatus.Approved))
+            {
+                <MudTooltip Text="Disable listing">
+                    <MudIconButton Icon="@Icons.Material.Filled.Block" Color="Color.Warning" Size="Size.Small"
+                                   OnClick="() => SetStatusAsync(b, BusinessStatus.Disabled)" aria-label="Disable" />
+                </MudTooltip>
+            }
+            <MudTooltip Text="Edit"><MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Href="@($"businesses/{b.Id}")" aria-label="Edit" /></MudTooltip>
+            <MudTooltip Text="Delete"><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => DeleteAsync(b)" aria-label="Delete" /></MudTooltip>
+        </div>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="pa-6 mud-text-secondary">No businesses match the current filters.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText Class="pa-6 mud-text-secondary">Loading…</MudText>
+    </LoadingContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 10, 20, 50, 100 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<BusinessSummaryDto> _table = default!;
+    private IReadOnlyList<CategoryDto> _categories = [];
+    private IReadOnlyList<CountryDto> _countries = [];
+    private string _search = string.Empty;
+    private string _status = "all";
+    private string _categoryId = string.Empty;
+    private string _country = string.Empty;
+    private string? _error;
+
+    /// <summary>Optional deep link, e.g. <c>/businesses?status=Pending</c>.</summary>
+    [SupplyParameterFromQuery(Name = "status")] private string? StatusFilter { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Enum.TryParse<BusinessStatus>(StatusFilter, true, out var status)) _status = status.ToString();
+
+        try
+        {
+            _categories = await Catalog.CategoriesAsync();
+            _countries = await Catalog.CountriesAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+    }
+
+    private async Task<TableData<BusinessSummaryDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        try
+        {
+            _error = null;
+            var result = await Api.ListAsync(
+                _search,
+                Enum.TryParse<BusinessStatus>(_status, out var status) ? status : null,
+                string.IsNullOrEmpty(_categoryId) ? null : _categoryId,
+                string.IsNullOrEmpty(_country) ? null : _country,
+                state.Page + 1, state.PageSize, ct);
+            return new TableData<BusinessSummaryDto> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (OperationCanceledException)
+        {
+            return new TableData<BusinessSummaryDto> { Items = [], TotalItems = 0 };
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+            return new TableData<BusinessSummaryDto> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private Task ReloadAsync() => _table.ReloadServerData();
+
+    private Task OnStatusChanged(string value) { _status = value; return ReloadAsync(); }
+
+    private Task OnCategoryChanged(string value) { _categoryId = value; return ReloadAsync(); }
+
+    private Task OnCountryChanged(string value) { _country = value; return ReloadAsync(); }
+
+    private void Open(BusinessSummaryDto business) => Navigation.NavigateTo($"businesses/{business.Id}");
+
+    private async Task SetStatusAsync(BusinessSummaryDto business, BusinessStatus status)
+    {
+        var verb = status switch
+        {
+            BusinessStatus.Approved => "approve",
+            BusinessStatus.Rejected => "reject",
+            _ => "disable"
+        };
+        var confirmed = await Dialogs.ShowMessageBoxAsync($"{char.ToUpper(verb[0])}{verb[1..]} business",
+            $"Do you want to {verb} “{business.Name}”?", yesText: char.ToUpper(verb[0]) + verb[1..], cancelText: "Cancel");
+        if (confirmed != true) return;
+
+        try
+        {
+            // The summary carries no row version, so read the current one first.
+            var detail = await Api.GetAsync(business.Id);
+            await Api.UpdateStatusAsync(business.Id, new UpdateBusinessStatusRequest { Status = status, RowVersion = detail.RowVersion });
+            Snackbar.Add($"“{business.Name}” is now {status}.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.IsConflict ? "The business was changed by someone else. The list was reloaded." : ex.Display, Severity.Error);
+        }
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(BusinessSummaryDto business)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Delete business",
+            $"“{business.Name}” and all of its likes, favorites and ratings will be permanently deleted. This cannot be undone.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true) return;
+
+        try
+        {
+            await Api.DeleteAsync(business.Id);
+            Snackbar.Add("Business deleted.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Display, Severity.Error);
+        }
+        await ReloadAsync();
+    }
+}

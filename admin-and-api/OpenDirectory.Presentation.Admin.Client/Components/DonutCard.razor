@@ -1,0 +1,52 @@
+@using System.Globalization
+
+<MudPaper Class="pa-4 h-100" Elevation="1">
+    <MudText Typo="Typo.subtitle1" Class="obd-card-title">@Title</MudText>
+    @if (!string.IsNullOrEmpty(Subtitle))
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Subtitle</MudText>
+    }
+
+    @if (Items.Count == 0 || Items.Sum(i => i.Value) == 0)
+    {
+        <div class="obd-chart-empty"><MudText Typo="Typo.body2">No data</MudText></div>
+    }
+    else
+    {
+        var total = Items.Sum(i => i.Value);
+        double offset = 25; // start at 12 o'clock
+        <div class="d-flex flex-wrap align-center justify-center gap-4 mt-3">
+            <svg viewBox="0 0 42 42" width="170" height="170" role="img" aria-label="@Title">
+                <circle cx="21" cy="21" r="15.91549431" fill="none" class="obd-chart-grid" stroke-width="5" />
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    var share = Items[i].Value * 100d / total;
+                    <circle cx="21" cy="21" r="15.91549431" fill="none" stroke="@ChartColors.Palette[i % ChartColors.Palette.Length]" stroke-width="5"
+                            stroke-dasharray="@Num(share) @Num(100 - share)" stroke-dashoffset="@Num(offset)">
+                        <title>@Items[i].Label: @Format.Number(Items[i].Value) (@Num(share, "0.#")%)</title>
+                    </circle>
+                    offset -= share;
+                }
+                <text x="21" y="21" text-anchor="middle" dominant-baseline="central" class="obd-donut-total">@Format.Number(total)</text>
+            </svg>
+            <div class="obd-legend">
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    <div class="obd-legend-item">
+                        <span class="obd-legend-dot" style="background:@ChartColors.Palette[i % ChartColors.Palette.Length]"></span>
+                        <span>@Items[i].Label</span>
+                        <strong class="ml-auto pl-3">@Format.Number(Items[i].Value)</strong>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<LabelValue> Items { get; set; } = [];
+
+    private static string Num(double value, string format = "0.####") => value.ToString(format, CultureInfo.InvariantCulture);
+}

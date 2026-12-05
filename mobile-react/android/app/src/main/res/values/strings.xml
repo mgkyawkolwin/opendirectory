@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Open Business Directory</string>
+    <!-- Placeholders: replace with the values from https://developers.facebook.com before using Facebook sign-in. -->
+    <string name="facebook_app_id" translatable="false">000000000000000</string>
+    <string name="facebook_client_token" translatable="false">placeholder-client-token</string>
+</resources>

@@ -1,0 +1,76 @@
+<MudDialog Class="obd-gallery-dialog">
+    <DialogContent>
+        @if (Images.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">No image to preview.</MudText>
+        }
+        else
+        {
+            <div class="obd-gallery-stage">
+                <img class="obd-gallery-main-image" src="@CurrentImage" alt="Gallery image" />
+                <MudIconButton Class="obd-gallery-nav obd-gallery-nav-left"
+                               Icon="@Icons.Material.Filled.ChevronLeft"
+                               Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               Disabled="Images.Count <= 1"
+                               OnClick="ShowPrevious" />
+                <MudIconButton Class="obd-gallery-nav obd-gallery-nav-right"
+                               Icon="@Icons.Material.Filled.ChevronRight"
+                               Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               Disabled="Images.Count <= 1"
+                               OnClick="ShowNext" />
+            </div>
+
+            <div class="obd-gallery-thumbnails">
+                @for (var i = 0; i < Images.Count; i++)
+                {
+                    var index = i;
+                    <button type="button"
+                            class="obd-gallery-thumb-button @(index == _index ? "is-active" : string.Empty)"
+                            @onclick="() => _index = index">
+                        <img class="obd-gallery-thumb-image" src="@Images[index]" alt="Gallery thumbnail @(index + 1)" />
+                    </button>
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<string> Images { get; set; } = [];
+
+    [Parameter] public int InitialIndex { get; set; }
+
+    private int _index;
+
+    private string? CurrentImage => Images.Count == 0 ? null : Images[_index];
+
+    protected override void OnParametersSet()
+    {
+        _index = Math.Clamp(InitialIndex, 0, Math.Max(0, Images.Count - 1));
+    }
+
+    private void ShowPrevious()
+    {
+        if (Images.Count == 0)
+            return;
+
+        _index = (_index - 1 + Images.Count) % Images.Count;
+    }
+
+    private void ShowNext()
+    {
+        if (Images.Count == 0)
+            return;
+
+        _index = (_index + 1) % Images.Count;
+    }
+
+    private void Close() => MudDialog.Close();
+}

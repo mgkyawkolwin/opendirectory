@@ -1,0 +1,74 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ThemeService Theme
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="Toggle navigation" />
+        <MudIcon Icon="@Icons.Material.Filled.Storefront" Class="ml-2 mr-2" />
+        <MudText Typo="Typo.h6" Class="obd-brand">Open Business Directory</MudText>
+        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-3 d-none d-sm-flex">Admin</MudChip>
+        <MudSpacer />
+        <MudTooltip Text="@(Theme.IsDark ? "Switch to light theme" : "Switch to dark theme")">
+            <MudIconButton Icon="@(Theme.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit" OnClick="Theme.ToggleAsync" aria-label="Toggle theme" />
+        </MudTooltip>
+        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ActivatorContent>
+                <MudAvatar Color="Color.Secondary" Size="Size.Small" Class="ml-2 cursor-pointer">@Initials</MudAvatar>
+            </ActivatorContent>
+            <ChildContent>
+                <div class="px-4 py-2">
+                    <MudText Typo="Typo.subtitle2">@DisplayName</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@Email</MudText>
+                </div>
+                <MudDivider Class="my-1" />
+                <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="SignOutAsync">Sign out</MudMenuItem>
+            </ChildContent>
+        </MudMenu>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always">
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private string DisplayName { get; set; } = string.Empty;
+    private string Email { get; set; } = string.Empty;
+    private string Initials => JwtParser.Initials(DisplayName);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Theme.Changed += OnThemeChanged;
+        if (AuthState is null) return;
+
+        var user = (await AuthState).User;
+        DisplayName = user.FindFirst("name")?.Value ?? "Administrator";
+        Email = user.FindFirst("email")?.Value ?? string.Empty;
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void OnThemeChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        Navigation.NavigateTo("login", replace: true);
+    }
+
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+}

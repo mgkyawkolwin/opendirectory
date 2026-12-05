@@ -1,0 +1,103 @@
+@page "/activity"
+@inject IActivityApi Api
+
+<PageTitle>Activity log · Open Business Directory</PageTitle>
+
+<div class="mb-4">
+    <PageHeading Title="Activity log" Subtitle="Screens and endpoints accessed by mobile clients" />
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" Variant="Variant.Outlined">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="d-flex flex-wrap align-center obd-table-toolbar" style="width:100%;gap:12px">
+            <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search screen, path, device or IP" Immediate="true" DebounceInterval="400"
+                          OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+            <div style="width:150px"><MudSelect T="string" Value="_platform" ValueChanged="OnPlatformChanged" Label="Platform" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="@string.Empty">All</MudSelectItem>
+                <MudSelectItem Value="@("ios")">iOS</MudSelectItem>
+                <MudSelectItem Value="@("android")">Android</MudSelectItem>
+                <MudSelectItem Value="@("web")">Web</MudSelectItem>
+            </MudSelect></div>
+            <div style="width:170px"><MudDatePicker Date="_from" DateChanged="OnFromChanged" Label="From" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+            <div style="width:170px"><MudDatePicker Date="_to" DateChanged="OnToChanged" Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+            <MudSpacer />
+            <MudTooltip Text="Reload"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" aria-label="Reload" /></MudTooltip>
+        </div>
+</MudPaper>
+
+<MudTable T="ActivityLogDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Dense="true" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true">
+    <HeaderContent>
+        <MudTh>Time</MudTh>
+        <MudTh>Screen</MudTh>
+        <MudTh>Request</MudTh>
+        <MudTh>User</MudTh>
+        <MudTh>Platform</MudTh>
+        <MudTh>Device</MudTh>
+        <MudTh>IP address</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="a">
+        <MudTd DataLabel="Time" Style="white-space:nowrap">@Format.Stamp(a.AccessedAt)</MudTd>
+        <MudTd DataLabel="Screen">@a.PageName</MudTd>
+        <MudTd DataLabel="Request">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(a.HttpMethod == "GET" ? Color.Info : Color.Warning)">@a.HttpMethod</MudChip>
+            <span class="obd-truncate d-inline-block align-middle" title="@a.Path">@a.Path</span>
+        </MudTd>
+        <MudTd DataLabel="User">@(a.UserEmail ?? "Anonymous")</MudTd>
+        <MudTd DataLabel="Platform">@(a.Platform ?? "—")</MudTd>
+        <MudTd DataLabel="Device"><span class="obd-truncate d-inline-block" style="max-width:160px" title="@a.DeviceId">@(a.DeviceId ?? "—")</span></MudTd>
+        <MudTd DataLabel="IP address">@(a.IpAddress ?? "—")</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="pa-6 mud-text-secondary">No activity recorded for the current filters.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText Class="pa-6 mud-text-secondary">Loading…</MudText>
+    </LoadingContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 20, 50, 100 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<ActivityLogDto> _table = default!;
+    private string _search = string.Empty;
+    private string _platform = string.Empty;
+    private DateTime? _from;
+    private DateTime? _to;
+    private string? _error;
+
+    private async Task<TableData<ActivityLogDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        try
+        {
+            _error = null;
+            // Dates are picked in local time; the server stores UTC. "To" is inclusive of the whole day.
+            var from = _from?.Date.ToUniversalTime();
+            var to = _to?.Date.AddDays(1).ToUniversalTime();
+            var result = await Api.ListAsync(_search, _platform, from, to, state.Page + 1, state.PageSize, ct);
+            return new TableData<ActivityLogDto> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (OperationCanceledException)
+        {
+            return new TableData<ActivityLogDto> { Items = [], TotalItems = 0 };
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+            return new TableData<ActivityLogDto> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private Task ReloadAsync() => _table.ReloadServerData();
+
+    private Task OnPlatformChanged(string value) { _platform = value; return ReloadAsync(); }
+
+    private Task OnFromChanged(DateTime? value) { _from = value; return ReloadAsync(); }
+
+    private Task OnToChanged(DateTime? value) { _to = value; return ReloadAsync(); }
+}

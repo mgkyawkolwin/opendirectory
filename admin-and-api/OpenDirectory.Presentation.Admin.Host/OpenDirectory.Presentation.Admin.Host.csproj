@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenDirectory.Application\OpenDirectory.Application.csproj" />
+    <ProjectReference Include="..\OpenDirectory.Application.Contracts.Admin\OpenDirectory.Application.Contracts.Admin.csproj" />
+    <ProjectReference Include="..\OpenDirectory.Infrastructure\OpenDirectory.Infrastructure.csproj" />
+    <ProjectReference Include="..\OpenDirectory.Infrastructure.Persistence\OpenDirectory.Infrastructure.Persistence.csproj" />
+    <ProjectReference Include="..\OpenDirectory.Presentation.Web.Shared\OpenDirectory.Presentation.Web.Shared.csproj" />
+    <ProjectReference Include="..\OpenDirectory.Presentation.Admin.Client\OpenDirectory.Presentation.Admin.Client.csproj" />
+  </ItemGroup>
+
+</Project>

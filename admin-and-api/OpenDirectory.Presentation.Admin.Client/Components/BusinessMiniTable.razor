@@ -1,0 +1,43 @@
+<MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto">
+    <thead>
+        <tr>
+            <th>Business</th>
+            <th>Category</th>
+            <th class="text-right">@(ShowRating ? "Rating" : "Likes")</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var b in Items)
+        {
+            <tr>
+                <td>
+                    <MudLink Href="@($"businesses/{b.Id}")">@b.Name</MudLink>
+                    <div><MudText Class="mud-text-secondary" Typo="Typo.caption">@b.City, @b.CountryCode</MudText></div>
+                </td>
+                <td>@b.CategoryNameEn</td>
+                <td class="text-right">
+                    @if (ShowRating)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Warning" Style="vertical-align:text-bottom" />
+                        <span>@Format.Rating(b.RatingAvg)</span>
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption" Inline="true">(@b.RatingCount)</MudText>
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Favorite" Size="Size.Small" Color="Color.Error" Style="vertical-align:text-bottom" />
+                        <span>@Format.Number(b.LikeCount)</span>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Items.Count == 0)
+        {
+            <tr><td colspan="3" class="mud-text-secondary">Nothing to show yet.</td></tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BusinessSummaryDto> Items { get; set; } = [];
+    [Parameter] public bool ShowRating { get; set; }
+}

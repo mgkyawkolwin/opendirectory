@@ -1,0 +1,123 @@
+@inject IUsersApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+        <MudForm @ref="_form" Spacing="2">
+            <MudTextField @bind-Value="_email" Label="Email" InputType="InputType.Email" Variant="Variant.Outlined"
+                          Required="true" RequiredError="Email is required" Disabled="@IsEdit" Validation="@((Func<string, string?>)ValidateEmail)" />
+            <MudTextField @bind-Value="_displayName" Label="Display name" Variant="Variant.Outlined" MaxLength="100"
+                          Required="true" RequiredError="Display name is required" />
+            <MudSelect T="UserRole" @bind-Value="_role" Label="Role" Variant="Variant.Outlined" Disabled="IsSelf"
+                       HelperText="@(IsSelf ? "You cannot change your own role." : "Administrators can sign in to this portal.")">
+                <MudSelectItem Value="UserRole.User">User</MudSelectItem>
+                <MudSelectItem Value="UserRole.Admin">Admin</MudSelectItem>
+            </MudSelect>
+
+            @if (IsEdit)
+            {
+                <MudSwitch T="bool" @bind-Value="_isActive" Label="Account is active" Color="Color.Success" Disabled="IsSelf"
+                           UncheckedColor="Color.Default" />
+            }
+            else
+            {
+                <MudSelect T="string" @bind-Value="_language" Label="Language" Variant="Variant.Outlined">
+                    <MudSelectItem Value="@("en")">English</MudSelectItem>
+                    <MudSelectItem Value="@("my")">Myanmar</MudSelectItem>
+                </MudSelect>
+                <MudTextField @bind-Value="_password" Label="Initial password" InputType="InputType.Password" Variant="Variant.Outlined"
+                              Required="true" RequiredError="Password is required" Validation="@((Func<string, string?>)ValidatePassword)"
+                              HelperText="At least 8 characters with a letter and a digit." autocomplete="new-password" />
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_busy">
+            @(IsEdit ? "Save changes" : "Create user")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm _form = default!;
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private string _password = string.Empty;
+    private string _language = "en";
+    private UserRole _role = UserRole.User;
+    private bool _isActive = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The user being edited; null creates a new one.</summary>
+    [Parameter] public AdminUserDto? User { get; set; }
+
+    [Parameter] public bool IsSelf { get; set; }
+
+    private bool IsEdit => User is not null;
+
+    protected override void OnInitialized()
+    {
+        if (User is null) return;
+        _email = User.Email;
+        _displayName = User.DisplayName;
+        _role = Enum.Parse<UserRole>(User.Role);
+        _isActive = User.IsActive;
+    }
+
+    private static string? ValidateEmail(string value) =>
+        string.IsNullOrWhiteSpace(value) || !value.Contains('@') || value.Trim().EndsWith('@') ? "Enter a valid email address" : null;
+
+    private static string? ValidatePassword(string value) =>
+        value is { Length: >= 8 } && value.Any(char.IsLetter) && value.Any(char.IsDigit)
+            ? null
+            : "At least 8 characters with a letter and a digit";
+
+    private async Task SaveAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var saved = User is null
+                ? await Api.CreateAsync(new AdminCreateUserRequest
+                {
+                    Email = _email.Trim(),
+                    DisplayName = _displayName.Trim(),
+                    Password = _password,
+                    Role = _role,
+                    PreferredLanguage = _language
+                })
+                : await Api.UpdateAsync(User.Id, new AdminUpdateUserRequest
+                {
+                    DisplayName = _displayName.Trim(),
+                    Role = IsSelf ? null : _role,
+                    IsActive = IsSelf ? null : _isActive,
+                    RowVersion = User.RowVersion
+                });
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Code switch
+            {
+                "EMAIL_TAKEN" => "An account with this email already exists.",
+                "CONCURRENCY_CONFLICT" => "This user was changed by someone else. Close the dialog and reopen it to see the latest data.",
+                _ => ex.Display
+            };
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

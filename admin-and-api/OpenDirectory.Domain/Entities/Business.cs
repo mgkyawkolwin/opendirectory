@@ -1,0 +1,70 @@
+using OpenDirectory.Domain.Common;
+using OpenDirectory.Domain.Enums;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+
+namespace OpenDirectory.Domain.Entities;
+
+public class Business : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string CategoryId { get; set; }
+    public Category? Category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? FacebookUrl { get; set; }
+    public string? InstagramUrl { get; set; }
+    public string? TiktokUrl { get; set; }
+    public string? YoutubeUrl { get; set; }
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
+    public string? MapLocationUrl { get; set; }
+    public string? BannerImageUrl { get; set; }
+    public string? LogoImageUrl { get; set; }
+    public List<string> GalleryImageUrls { get; set; } = [];
+    public BusinessStatus Status { get; set; } = BusinessStatus.Pending;
+    public int LikeCount { get; set; }
+    public int FavoriteCount { get; set; }
+    public int RatingCount { get; set; }
+    public double RatingAvg { get; set; }
+}
+
+public class BusinessLike : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string BusinessId { get; set; }
+    public Business? Business { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; }
+    public User? User { get; set; }
+}
+
+public class BusinessFavorite : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string BusinessId { get; set; }
+    public Business? Business { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; }
+    public User? User { get; set; }
+}
+
+public class BusinessRating : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string BusinessId { get; set; }
+    public Business? Business { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; }
+    public User? User { get; set; }
+    public int Rating { get; set; }
+    public string? Comment { get; set; }
+}

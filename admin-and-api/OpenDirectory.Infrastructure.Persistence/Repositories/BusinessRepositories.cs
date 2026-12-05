@@ -1,0 +1,304 @@
+using Microsoft.EntityFrameworkCore;
+using MongoDB.Bson;
+using OpenDirectory.Application.Abstractions;
+using OpenDirectory.Domain.Entities;
+using OpenDirectory.Application.Contracts.Api;
+using OpenDirectory.Application.Queries;
+
+namespace OpenDirectory.Infrastructure.Persistence.Repositories;
+
+internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigner objectStorageUrlSigner) : IBusinessRepository
+{
+    public Task<Business?> GetByIdAsync(string id, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return Task.FromResult<Business?>(null);
+        return db.Businesses.FirstOrDefaultAsync(b => b.Id == id, ct);
+    }
+
+    public void Add(Business business) => db.Businesses.Add(business);
+
+    public void Remove(Business business) => db.Businesses.Remove(business);
+
+    public async Task<PagedResult<BusinessSummaryDto>> SearchAsync(BusinessQuery q, CancellationToken ct)
+    {
+        var query = db.Businesses.AsNoTracking().AsQueryable();
+
+        if (q.Status.HasValue) query = query.Where(b => b.Status == q.Status.Value);
+        if (!string.IsNullOrEmpty(q.OwnerUserId))
+        {
+            if (!IsValidId(q.OwnerUserId)) return EmptyPage(q.Page, q.PageSize);
+            query = query.Where(b => b.OwnerUserId == q.OwnerUserId);
+        }
+        if (!string.IsNullOrEmpty(q.FavoriteOfUserId))
+        {
+            if (!IsValidId(q.FavoriteOfUserId)) return EmptyPage(q.Page, q.PageSize);
+            var favoriteOf = q.FavoriteOfUserId;
+            query = query.Where(b => db.BusinessFavorites.Any(f => f.BusinessId == b.Id && f.UserId == favoriteOf));
+        }
+        if (!string.IsNullOrEmpty(q.CategoryId))
+        {
+            if (!IsValidId(q.CategoryId)) return EmptyPage(q.Page, q.PageSize);
+            query = query.Where(b => b.CategoryId == q.CategoryId);
+        }
+        if (!string.IsNullOrEmpty(q.CountryCode)) query = query.Where(b => b.CountryCode == q.CountryCode);
+        if (!string.IsNullOrEmpty(q.City)) query = query.Where(b => b.City == q.City);
+        if (q.MinRating.HasValue) query = query.Where(b => b.RatingAvg >= q.MinRating.Value);
+        if (!string.IsNullOrEmpty(q.Search))
+        {
+            var search = q.Search.ToLowerInvariant();
+            query = query.Where(b => b.Name.ToLower().Contains(search)
+                || (b.Description != null && b.Description.ToLower().Contains(search))
+                || (b.City != null && b.City.ToLower().Contains(search)));
+        }
+
+        var ordered = q.Sort switch
+        {
+            BusinessSort.TopRated => query.OrderByDescending(b => b.RatingAvg).ThenByDescending(b => b.RatingCount),
+            BusinessSort.MostLiked => query.OrderByDescending(b => b.LikeCount),
+            BusinessSort.Name => query.OrderBy(b => b.Name),
+            _ => query.OrderByDescending(b => b.CreatedAt)
+        };
+
+        var viewer = IsValidId(q.ViewerUserId) ? q.ViewerUserId : null;
+        var total = await query.CountAsync(ct);
+        var pageItems = await ordered.ThenBy(b => b.Id)
+            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .Select(b => new
+            {
+                b.Id,
+                b.Name,
+                b.CategoryId,
+                CategoryNameEn = b.Category!.NameEn,
+                CategoryNameMy = b.Category.NameMy,
+                b.City,
+                b.CountryCode,
+                b.BannerImageUrl,
+                b.LogoImageUrl,
+                b.RatingAvg,
+                b.RatingCount,
+                b.LikeCount,
+                Status = b.Status.ToString()
+            })
+            .ToListAsync(ct);
+
+        if (pageItems.Count == 0)
+            return new PagedResult<BusinessSummaryDto>([], q.Page, q.PageSize, total);
+
+        var likedBusinessIds = new HashSet<string>();
+        var favoriteBusinessIds = new HashSet<string>();
+
+        if (viewer is not null)
+        {
+            var pageBusinessIds = pageItems.Select(b => b.Id).ToList();
+
+            likedBusinessIds = (await db.BusinessLikes.AsNoTracking()
+                .Where(l => l.UserId == viewer && pageBusinessIds.Contains(l.BusinessId))
+                .Select(l => l.BusinessId)
+                .ToListAsync(ct))
+                .ToHashSet();
+
+            favoriteBusinessIds = (await db.BusinessFavorites.AsNoTracking()
+                .Where(f => f.UserId == viewer && pageBusinessIds.Contains(f.BusinessId))
+                .Select(f => f.BusinessId)
+                .ToListAsync(ct))
+                .ToHashSet();
+        }
+
+        var items = pageItems.Select(b => new BusinessSummaryDto(
+            b.Id,
+            b.Name,
+            b.CategoryId,
+            b.CategoryNameEn,
+            b.CategoryNameMy,
+            b.City,
+            b.CountryCode,
+            objectStorageUrlSigner.SignReadUrl(b.BannerImageUrl),
+            objectStorageUrlSigner.SignReadUrl(b.LogoImageUrl),
+            b.RatingAvg,
+            b.RatingCount,
+            b.LikeCount,
+            b.Status,
+            likedBusinessIds.Contains(b.Id),
+            favoriteBusinessIds.Contains(b.Id)))
+            .ToList();
+
+        return new PagedResult<BusinessSummaryDto>(items, q.Page, q.PageSize, total);
+    }
+
+    public async Task<BusinessDetailDto?> GetDetailAsync(string id, string? viewerUserId, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return null;
+
+        var detail = await db.Businesses.AsNoTracking()
+            .Where(b => b.Id == id)
+            .Select(b => new BusinessDetailDto(
+                b.Id, b.OwnerUserId, b.Name, b.CategoryId, b.Category!.NameEn, b.Category.NameMy, b.Description, b.Phone,
+                b.Email, b.Website, b.FacebookUrl, b.InstagramUrl, b.TiktokUrl, b.YoutubeUrl, b.Address, b.City, b.State, b.CountryCode, b.MapLocationUrl, b.BannerImageUrl, b.LogoImageUrl, b.GalleryImageUrls,
+                b.Status.ToString(), b.LikeCount, b.FavoriteCount, b.RatingCount, b.RatingAvg,
+                false,
+                false,
+                null,
+                null,
+                b.CreatedAt, b.RowVersion))
+            .FirstOrDefaultAsync(ct);
+
+        if (detail is null)
+            return null;
+
+        detail = detail with
+        {
+            BannerImageUrl = objectStorageUrlSigner.SignReadUrl(detail.BannerImageUrl),
+            LogoImageUrl = objectStorageUrlSigner.SignReadUrl(detail.LogoImageUrl),
+            GalleryImageUrls = detail.GalleryImageUrls
+                .Select(objectStorageUrlSigner.SignReadUrl)
+                .Where(url => !string.IsNullOrWhiteSpace(url))
+                .Select(url => url!)
+                .ToList()
+        };
+
+        if (!IsValidId(viewerUserId))
+            return detail;
+
+        var viewer = viewerUserId;
+        var isLiked = await db.BusinessLikes.AsNoTracking().AnyAsync(l => l.BusinessId == id && l.UserId == viewer, ct);
+        var isFavorite = await db.BusinessFavorites.AsNoTracking().AnyAsync(f => f.BusinessId == id && f.UserId == viewer, ct);
+        var myRating = await db.BusinessRatings.AsNoTracking()
+            .Where(r => r.BusinessId == id && r.UserId == viewer)
+            .Select(r => new { r.Rating, r.Comment })
+            .FirstOrDefaultAsync(ct);
+
+        return detail with
+        {
+            IsLiked = isLiked,
+            IsFavorite = isFavorite,
+            MyRating = myRating?.Rating,
+            MyComment = myRating?.Comment
+        };
+    }
+
+    private static bool IsValidId(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);
+
+    private static PagedResult<BusinessSummaryDto> EmptyPage(int page, int pageSize) => new([], page, pageSize, 0);
+
+}
+
+internal sealed class EngagementRepository(AppDbContext db) : IEngagementRepository
+{
+    public Task<BusinessLike?> FindLikeAsync(string businessId, string userId, CancellationToken ct)
+    {
+        if (!IsValidId(businessId) || !IsValidId(userId)) return Task.FromResult<BusinessLike?>(null);
+        return db.BusinessLikes.FirstOrDefaultAsync(l => l.BusinessId == businessId && l.UserId == userId, ct);
+    }
+
+    public Task<BusinessFavorite?> FindFavoriteAsync(string businessId, string userId, CancellationToken ct)
+    {
+        if (!IsValidId(businessId) || !IsValidId(userId)) return Task.FromResult<BusinessFavorite?>(null);
+        return db.BusinessFavorites.FirstOrDefaultAsync(f => f.BusinessId == businessId && f.UserId == userId, ct);
+    }
+
+    public Task<BusinessRating?> FindRatingAsync(string businessId, string userId, CancellationToken ct)
+    {
+        if (!IsValidId(businessId) || !IsValidId(userId)) return Task.FromResult<BusinessRating?>(null);
+        return db.BusinessRatings.FirstOrDefaultAsync(r => r.BusinessId == businessId && r.UserId == userId, ct);
+    }
+
+    public void Add(BusinessLike like) => db.BusinessLikes.Add(like);
+    public void Add(BusinessFavorite favorite) => db.BusinessFavorites.Add(favorite);
+    public void Add(BusinessRating rating) => db.BusinessRatings.Add(rating);
+    public void Remove(BusinessLike like) => db.BusinessLikes.Remove(like);
+    public void Remove(BusinessFavorite favorite) => db.BusinessFavorites.Remove(favorite);
+    public void Remove(BusinessRating rating) => db.BusinessRatings.Remove(rating);
+
+    public Task AdjustLikeCountAsync(string businessId, int delta, CancellationToken ct) =>
+        AdjustLikeCountInternalAsync(businessId, delta, ct);
+
+    public Task AdjustFavoriteCountAsync(string businessId, int delta, CancellationToken ct) =>
+        AdjustFavoriteCountInternalAsync(businessId, delta, ct);
+
+    public async Task RecalculateRatingAsync(string businessId, CancellationToken ct)
+    {
+        if (!IsValidId(businessId)) return;
+
+        var stats = await db.BusinessRatings.Where(r => r.BusinessId == businessId)
+            .GroupBy(r => r.BusinessId)
+            .Select(g => new { Count = g.Count(), Avg = g.Average(r => (double)r.Rating) })
+            .FirstOrDefaultAsync(ct);
+
+        var count = stats?.Count ?? 0;
+        var avg = stats is null ? 0d : Math.Round(stats.Avg, 2);
+        var business = await db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
+        if (business is null) return;
+        business.RatingCount = count;
+        business.RatingAvg = avg;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<BusinessEngagementDto?> GetEngagementAsync(string businessId, string? userId, CancellationToken ct)
+    {
+        if (!IsValidId(businessId)) return null;
+
+        var baseData = await db.Businesses.AsNoTracking()
+            .Where(b => b.Id == businessId)
+            .Select(b => new { b.LikeCount, b.FavoriteCount, b.RatingCount, b.RatingAvg })
+            .FirstOrDefaultAsync(ct);
+
+        if (baseData is null)
+            return null;
+
+        if (!IsValidId(userId))
+            return new BusinessEngagementDto(baseData.LikeCount, baseData.FavoriteCount, baseData.RatingCount, baseData.RatingAvg, false, false, null, null);
+
+        var viewer = userId;
+        var isLiked = await db.BusinessLikes.AsNoTracking().AnyAsync(l => l.BusinessId == businessId && l.UserId == viewer, ct);
+        var isFavorite = await db.BusinessFavorites.AsNoTracking().AnyAsync(f => f.BusinessId == businessId && f.UserId == viewer, ct);
+        var myRating = await db.BusinessRatings.AsNoTracking()
+            .Where(r => r.BusinessId == businessId && r.UserId == viewer)
+            .Select(r => new { r.Rating, r.Comment })
+            .FirstOrDefaultAsync(ct);
+
+        return new BusinessEngagementDto(
+            baseData.LikeCount,
+            baseData.FavoriteCount,
+            baseData.RatingCount,
+            baseData.RatingAvg,
+            isLiked,
+            isFavorite,
+            myRating?.Rating,
+            myRating?.Comment);
+    }
+
+    public async Task<PagedResult<RatingDto>> GetRatingsAsync(string businessId, int page, int pageSize, CancellationToken ct)
+    {
+        if (!IsValidId(businessId)) return new PagedResult<RatingDto>([], page, pageSize, 0);
+
+        var query = db.BusinessRatings.AsNoTracking().Where(r => r.BusinessId == businessId);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(r => r.UpdatedAt).ThenBy(r => r.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new RatingDto(r.Id, r.UserId, r.User!.DisplayName, r.User.AvatarUrl, r.Rating, r.Comment, r.CreatedAt, r.UpdatedAt))
+            .ToListAsync(ct);
+        return new PagedResult<RatingDto>(items, page, pageSize, total);
+    }
+
+    private async Task AdjustLikeCountInternalAsync(string businessId, int delta, CancellationToken ct)
+    {
+        if (!IsValidId(businessId)) return;
+
+        var business = await db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
+        if (business is null) return;
+        business.LikeCount = Math.Max(0, business.LikeCount + delta);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task AdjustFavoriteCountInternalAsync(string businessId, int delta, CancellationToken ct)
+    {
+        if (!IsValidId(businessId)) return;
+
+        var business = await db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
+        if (business is null) return;
+        business.FavoriteCount = Math.Max(0, business.FavoriteCount + delta);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static bool IsValidId(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);
+}

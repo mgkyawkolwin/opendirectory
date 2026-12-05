@@ -1,0 +1,235 @@
+@page "/"
+@inject IDashboardApi Api
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<PageTitle>Dashboard · Open Business Directory</PageTitle>
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+    <PageHeading Title="Dashboard" Subtitle="@Subtitle" />
+    <div class="d-flex align-center gap-2">
+        <MudToggleGroup T="int" Value="_days" ValueChanged="OnDaysChanged" Color="Color.Primary" Size="Size.Small"
+                        SelectionMode="SelectionMode.SingleSelection" CheckMark="false" Class="obd-period">
+            <MudToggleItem Value="7" Text="7 days" />
+            <MudToggleItem Value="30" Text="30 days" />
+            <MudToggleItem Value="90" Text="90 days" />
+        </MudToggleGroup>
+        <MudTooltip Text="Refresh">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="() => LoadAsync()" Disabled="_loading" aria-label="Refresh" />
+        </MudTooltip>
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4"
+              ShowCloseIcon="false">
+        <div class="d-flex align-center justify-space-between">
+            <span>@_error</span>
+            <MudButton Color="Color.Inherit" Variant="Variant.Outlined" Size="Size.Small" OnClick="() => LoadAsync()">Retry</MudButton>
+        </div>
+    </MudAlert>
+}
+
+@if (_data is null)
+{
+    <MudGrid>
+        @for (var i = 0; i < 6; i++)
+        {
+            <MudItem xs="12" sm="6" lg="4" xl="2"><MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" /></MudItem>
+        }
+        <MudItem xs="12" lg="8"><MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" /></MudItem>
+        <MudItem xs="12" lg="4"><MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" /></MudItem>
+    </MudGrid>
+}
+else
+{
+    var k = _data.Kpis;
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="@(_loading ? "mb-3" : "mb-3 invisible")" Size="Size.Small" />
+
+    @if (k.PendingBusinesses > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+            <div class="d-flex align-center justify-space-between">
+                <span><strong>@k.PendingBusinesses</strong> @(k.PendingBusinesses == 1 ? "business is" : "businesses are") waiting for review.</span>
+                <MudButton Href="businesses?status=Pending" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Review now</MudButton>
+            </div>
+        </MudAlert>
+    }
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Users" Value="@Format.Number(k.TotalUsers)" Icon="@Icons.Material.Filled.People" Color="Color.Primary"
+                     Delta="Format.Delta(k.NewUsers, k.NewUsersPrevious)"
+                     Caption="@($"+{k.NewUsers} in {_data.Days} days · {k.ActiveUsers} active")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Businesses" Value="@Format.Number(k.TotalBusinesses)" Icon="@Icons.Material.Filled.Business" Color="Color.Secondary"
+                     Delta="Format.Delta(k.NewBusinesses, k.NewBusinessesPrevious)"
+                     Caption="@($"+{k.NewBusinesses} in {_data.Days} days")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Page views" Value="@Format.Number(k.PageViews)" Icon="@Icons.Material.Filled.Visibility" Color="Color.Info"
+                     Delta="Format.Delta(k.PageViews, k.PageViewsPrevious)" Caption="vs previous period" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Active visitors" Value="@Format.Number(k.ActiveVisitors)" Icon="@Icons.Material.Filled.TouchApp" Color="Color.Success"
+                     Caption="@($"{k.UniqueDevices} unique devices")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Average rating" Value="@Format.Rating(k.AverageRating)" Icon="@Icons.Material.Filled.Star" Color="Color.Warning"
+                     Caption="@($"{Format.Number(k.TotalRatings)} ratings")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4" xl="2">
+            <KpiCard Title="Engagement" Value="@Format.Number(k.TotalLikes + k.TotalFavorites)" Icon="@Icons.Material.Filled.Favorite" Color="Color.Error"
+                     Caption="@($"{Format.Number(k.TotalLikes)} likes · {Format.Number(k.TotalFavorites)} favorites")" />
+        </MudItem>
+
+        <MudItem xs="12" lg="8">
+            <TrendChart Title="Traffic" Subtitle="@($"Page views per day, last {_data.Days} days")" Labels="_labels"
+                        Series="@(new[] { new TrendChart.ChartLine("Page views", _data.PageViews.Select(p => (double)p.Count).ToArray()) })" />
+        </MudItem>
+        <MudItem xs="12" lg="4">
+            <DonutCard Title="Businesses by status" Subtitle="Moderation pipeline" Items="_data.BusinessesByStatus" />
+        </MudItem>
+
+        <MudItem xs="12" lg="8">
+            <TrendChart Title="Growth" Subtitle="@($"New users, businesses and ratings per day, last {_data.Days} days")" Type="TrendChart.ChartKind.Bar" Labels="_labels"
+                        Series="@(new[]
+                        {
+                            new TrendChart.ChartLine("New users", _data.NewUsers.Select(p => (double)p.Count).ToArray()),
+                            new TrendChart.ChartLine("New businesses", _data.NewBusinesses.Select(p => (double)p.Count).ToArray()),
+                            new TrendChart.ChartLine("New ratings", _data.NewRatings.Select(p => (double)p.Count).ToArray())
+                        })" />
+        </MudItem>
+        <MudItem xs="12" lg="4">
+            <DonutCard Title="Traffic by platform" Subtitle="@($"Last {_data.Days} days")" Items="_data.ActivityByPlatform" />
+        </MudItem>
+
+        <MudItem xs="12" md="6" lg="3"><BarListCard Title="Top categories" Items="_data.BusinessesByCategory" /></MudItem>
+        <MudItem xs="12" md="6" lg="3"><BarListCard Title="Top countries" Items="_data.BusinessesByCountry" /></MudItem>
+        <MudItem xs="12" md="6" lg="3"><BarListCard Title="Rating distribution (stars)" Items="_data.RatingDistribution" /></MudItem>
+        <MudItem xs="12" md="6" lg="3"><BarListCard Title="Most visited screens" Items="_data.TopPages" /></MudItem>
+
+        <MudItem xs="12" lg="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title">Top rated businesses</MudText>
+                    <MudButton Href="businesses" Size="Size.Small">View all</MudButton>
+                </div>
+                <BusinessMiniTable Items="_data.TopRated" ShowRating="true" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" lg="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title">Most liked businesses</MudText>
+                    <MudButton Href="businesses" Size="Size.Small">View all</MudButton>
+                </div>
+                <BusinessMiniTable Items="_data.MostLiked" ShowRating="false" />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" lg="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title">Latest businesses</MudText>
+                    <MudButton Href="businesses" Size="Size.Small">Manage</MudButton>
+                </div>
+                <MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto">
+                    <thead><tr><th>Name</th><th>Location</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in _data.RecentBusinesses)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"businesses/{b.Id}")">@b.Name</MudLink></td>
+                                <td>@b.City, @b.CountryCode</td>
+                                <td><StatusChip Status="@b.Status" /></td>
+                            </tr>
+                        }
+                        @if (_data.RecentBusinesses.Count == 0)
+                        {
+                            <tr><td colspan="3" class="mud-text-secondary">No businesses yet.</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" lg="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title">Newest users</MudText>
+                    <MudButton Href="users" Size="Size.Small">Manage</MudButton>
+                </div>
+                <MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto">
+                    <thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead>
+                    <tbody>
+                        @foreach (var u in _data.RecentUsers)
+                        {
+                            <tr>
+                                <td>
+                                    <div>@u.DisplayName</div>
+                                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@u.Email</MudText>
+                                </td>
+                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(u.Role == "Admin" ? Color.Secondary : Color.Default)">@u.Role</MudChip></td>
+                                <td>@Format.Relative(u.CreatedAt)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private DashboardDto? _data;
+    private string[] _labels = [];
+    private int _days = 30;
+    private bool _loading;
+    private string? _error;
+    private CancellationTokenSource? _cts = new();
+
+    private string Subtitle => _data is null
+        ? "Application performance overview"
+        : $"Application performance overview · updated {Format.Relative(_data.GeneratedAt)}";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task OnDaysChanged(int days)
+    {
+        _days = days;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var data = await Api.GetAsync(_days, _cts!.Token);
+            _data = data;
+            _labels = data.PageViews.Select(p => p.Date.ToString("d MMM")).ToArray();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+    }
+}

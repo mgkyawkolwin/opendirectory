@@ -1,0 +1,140 @@
+using Microsoft.EntityFrameworkCore;
+using MongoDB.Bson;
+using OpenDirectory.Application.Abstractions;
+using OpenDirectory.Domain.Entities;
+using OpenDirectory.Domain.Enums;
+using OpenDirectory.Application.Contracts.Api;
+using OpenDirectory.Application.Contracts.Admin;
+
+namespace OpenDirectory.Infrastructure.Persistence.Repositories;
+
+internal sealed class UserRepository(AppDbContext db) : IUserRepository
+{
+    public Task<User?> GetByIdAsync(string id, CancellationToken ct)
+    {
+        if (!IdGuard.IsValid(id)) return Task.FromResult<User?>(null);
+        return db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
+
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct) =>
+        db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+
+    public async Task<User?> GetByExternalLoginAsync(ExternalProvider provider, string providerKey, CancellationToken ct) =>
+        await db.UserExternalLogins
+            .Where(l => l.Provider == provider && l.ProviderKey == providerKey)
+            .Select(l => l.User)
+            .FirstOrDefaultAsync(ct);
+
+    public void Add(User user) => db.Users.Add(user);
+
+    public void AddExternalLogin(UserExternalLogin login) => db.UserExternalLogins.Add(login);
+
+    public async Task<PagedResult<AdminUserDto>> SearchAsync(AdminUserQuery q, CancellationToken ct)
+    {
+        var query = db.Users.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrEmpty(q.Search))
+        {
+            var search = q.Search.ToLowerInvariant();
+            query = query.Where(u => u.Email.ToLower().Contains(search) || u.DisplayName.ToLower().Contains(search));
+        }
+        if (q.IsActive.HasValue) query = query.Where(u => u.IsActive == q.IsActive.Value);
+        if (q.Role.HasValue) query = query.Where(u => u.Role == q.Role.Value);
+
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id)
+            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .Select(u => new AdminUserDto(u.Id, u.Email, u.DisplayName, u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage,
+                u.IsActive, u.CreatedAt, u.LastLoginAt, u.RowVersion))
+            .ToListAsync(ct);
+        return new PagedResult<AdminUserDto>(items, q.Page, q.PageSize, total);
+    }
+}
+
+internal sealed class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository
+{
+    public Task<RefreshToken?> GetByHashAsync(string hash, CancellationToken ct) =>
+        db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
+
+    public void Add(RefreshToken token) => db.RefreshTokens.Add(token);
+
+    public Task RevokeAllForUserAsync(string userId, DateTime revokedAt, CancellationToken ct) =>
+        RevokeAllForUserInternalAsync(userId, revokedAt, ct);
+
+    private async Task RevokeAllForUserInternalAsync(string userId, DateTime revokedAt, CancellationToken ct)
+    {
+        if (!IdGuard.IsValid(userId)) return;
+
+        var tokens = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync(ct);
+        foreach (var token in tokens)
+            token.RevokedAt = revokedAt;
+        await db.SaveChangesAsync(ct);
+    }
+}
+
+internal sealed class CatalogRepository(AppDbContext db) : ICatalogRepository
+{
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct) =>
+        await db.Categories.AsNoTracking().Where(c => c.IsActive)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.NameEn)
+            .Select(c => new CategoryDto(c.Id, c.NameEn, c.NameMy, c.Icon))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CountryDto>> GetCountriesAsync(CancellationToken ct) =>
+        await db.Countries.AsNoTracking().Where(c => c.IsActive)
+            .OrderBy(c => c.NameEn)
+            .Select(c => new CountryDto(c.Id, c.Code, c.NameEn, c.NameMy))
+            .ToListAsync(ct);
+
+    public Task<bool> CategoryExistsAsync(string id, CancellationToken ct) =>
+        !IdGuard.IsValid(id)
+            ? Task.FromResult(false)
+            : db.Categories.AnyAsync(c => c.Id == id && c.IsActive, ct);
+
+    public Task<bool> CountryExistsAsync(string code, CancellationToken ct) =>
+        db.Countries.AnyAsync(c => c.Code == code && c.IsActive, ct);
+}
+
+internal static class IdGuard
+{
+    public static bool IsValid(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);
+}
+
+internal sealed class PageActivityRepository(IDbContextFactory<AppDbContext> factory) : IPageActivityRepository
+{
+    public async Task AddAsync(PageActivityLog log, CancellationToken ct)
+    {
+        await using var context = await factory.CreateDbContextAsync(ct);
+        context.PageActivityLogs.Add(log);
+        await context.SaveChangesAsync(ct);
+    }
+
+    public async Task<PagedResult<ActivityLogDto>> SearchAsync(ActivityQuery q, CancellationToken ct)
+    {
+        await using var context = await factory.CreateDbContextAsync(ct);
+        var logs = context.PageActivityLogs.AsNoTracking().AsQueryable();
+
+        if (q.From.HasValue) logs = logs.Where(a => a.AccessedAt >= q.From.Value);
+        if (q.To.HasValue) logs = logs.Where(a => a.AccessedAt < q.To.Value);
+        if (!string.IsNullOrEmpty(q.Platform)) logs = logs.Where(a => a.Platform == q.Platform);
+        if (!string.IsNullOrEmpty(q.Search))
+        {
+            var search = q.Search.ToLowerInvariant();
+            logs = logs.Where(a => a.PageName.ToLower().Contains(search)
+                || a.Path.ToLower().Contains(search)
+                || (a.DeviceId != null && a.DeviceId.ToLower().Contains(search))
+                || (a.IpAddress != null && a.IpAddress.ToLower().Contains(search)));
+        }
+
+        var total = await logs.CountAsync(ct);
+        var items = await (
+                from a in logs.OrderByDescending(a => a.AccessedAt).ThenBy(a => a.Id)
+                    .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+                join u in context.Users.AsNoTracking() on a.UserId equals u.Id into users
+                from u in users.DefaultIfEmpty()
+                orderby a.AccessedAt descending, a.Id
+                select new ActivityLogDto(a.Id, a.UserId, u != null ? u.Email : null, a.PageName, a.HttpMethod, a.Path,
+                    a.DeviceId, a.Platform, a.AppLanguage, a.IpAddress, a.AccessedAt))
+            .ToListAsync(ct);
+        return new PagedResult<ActivityLogDto>(items, q.Page, q.PageSize, total);
+    }
+}

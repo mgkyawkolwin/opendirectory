@@ -1,0 +1,5 @@
+<MudChip T="string" Size="Size.Small" Color="Format.StatusColor(Status)" Variant="Variant.Filled">@Status</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
+}
