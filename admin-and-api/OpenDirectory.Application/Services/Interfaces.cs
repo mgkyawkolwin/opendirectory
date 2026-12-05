@@ -16,6 +16,25 @@ public interface IUserService
 {
     Task<UserDto> GetCurrentAsync(CancellationToken ct);
     Task<UserDto> UpdateCurrentAsync(UpdateProfileRequest request, CancellationToken ct);
+    Task<UserDto> SubmitVerificationAsync(SubmitVerificationRequest request, CancellationToken ct);
+}
+
+public interface INotificationService
+{
+    Task<PagedResult<NotificationDto>> GetMineAsync(int page, int pageSize, CancellationToken ct);
+    Task<NotificationDto> GetAsync(string id, CancellationToken ct);
+    Task<UnreadCountDto> GetUnreadCountAsync(CancellationToken ct);
+    Task<NotificationDto> MarkReadAsync(string id, CancellationToken ct);
+    Task MarkAllReadAsync(CancellationToken ct);
+}
+
+public interface IClaimService
+{
+    /// <summary>Opens a claim on the business (or returns the caller's existing open claim).</summary>
+    Task<ClaimDto> CreateAsync(string businessId, CancellationToken ct);
+    Task<PagedResult<ClaimDto>> GetMineAsync(ClaimListRequest request, CancellationToken ct);
+    Task<ClaimDto> GetAsync(string id, CancellationToken ct);
+    Task<ClaimDto> UpdateAsync(string id, UpdateClaimRequest request, CancellationToken ct);
 }
 
 public interface ICatalogService
@@ -53,6 +72,10 @@ public interface IAdminService
     Task<AdminUserDto> CreateUserAsync(AdminCreateUserRequest request, CancellationToken ct);
     Task<AdminUserDto> UpdateUserAsync(string id, AdminUpdateUserRequest request, CancellationToken ct);
     Task ResetUserPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct);
+    Task<AdminUserDto> ReviewVerificationAsync(string id, AdminReviewVerificationRequest request, CancellationToken ct);
+    Task<PagedResult<ClaimDto>> GetClaimsAsync(ClaimListRequest request, CancellationToken ct);
+    Task<ClaimDto> GetClaimAsync(string id, CancellationToken ct);
+    Task<ClaimDto> ReviewClaimAsync(string id, AdminReviewClaimRequest request, CancellationToken ct);
     Task<PagedResult<BusinessSummaryDto>> GetBusinessesAsync(AdminBusinessListRequest request, CancellationToken ct);
     Task<BusinessDetailDto> UpdateBusinessStatusAsync(string id, UpdateBusinessStatusRequest request, CancellationToken ct);
     Task<PagedResult<ActivityLogDto>> GetActivityAsync(ActivityQuery query, CancellationToken ct);

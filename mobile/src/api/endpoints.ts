@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { config } from '@/config';
 import { request } from './client';
 import type {
@@ -8,19 +9,57 @@ import type {
   BusinessListParams,
   BusinessSummary,
   Category,
+  Claim,
+  MediaKind,
+  AppNotification,
   Country,
   PagedResult,
   Rating,
   SocialProvider,
+  UploadedMedia,
   User,
   MapLinkPreviewResponse,
 } from './types';
 
-export const authApi = {
-  register: (body: { email: string; password: string; displayName: string; preferredLanguage?: string }) =>
-    request<AuthResponse>('/auth/register', { method: 'POST', body, anonymous: true }),
+export interface RegisterBody {
+  username: string;
+  password: string;
+  displayName: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  state?: string | null;
+  city?: string | null;
+  countryCode?: string | null;
+  avatarUrl?: string | null;
+  preferredLanguage?: string;
+}
 
-  login: (body: { email: string; password: string }) =>
+export interface ProfileUpdate {
+  displayName: string;
+  avatarUrl?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  state?: string | null;
+  city?: string | null;
+  countryCode?: string | null;
+  preferredLanguage: string;
+  rowVersion: number;
+}
+
+export interface VerificationBody {
+  idFrontImageUrl: string;
+  idBackImageUrl: string;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export const authApi = {
+  register: (body: RegisterBody) => request<AuthResponse>('/auth/register', { method: 'POST', body, anonymous: true }),
+
+  /** `username` may also be an email address (older accounts). */
+  login: (body: { username: string; password: string }) =>
     request<AuthResponse>('/auth/login', { method: 'POST', body, anonymous: true }),
 
   social: (body: { provider: SocialProvider; token: string; preferredLanguage?: string }) =>
@@ -33,8 +72,59 @@ export const authApi = {
 export const userApi = {
   me: (screen = 'Profile') => request<User>('/users/me', { screen }),
 
-  update: (body: { displayName: string; avatarUrl?: string | null; preferredLanguage: string; rowVersion: number }) =>
-    request<User>('/users/me', { method: 'PUT', body }),
+  update: (body: ProfileUpdate) => request<User>('/users/me', { method: 'PUT', body }),
+
+  submitVerification: (body: VerificationBody) => request<User>('/users/me/verification', { method: 'POST', body }),
+};
+
+/** A file chosen with the image / document picker, ready to be uploaded. */
+export interface PickedFile {
+  uri: string;
+  name: string;
+  mimeType: string;
+  /** Web only: the browser File object. */
+  file?: Blob;
+  size?: number;
+}
+
+export const mediaApi = {
+  async upload(kind: MediaKind, picked: PickedFile): Promise<UploadedMedia> {
+    const form = new FormData();
+    form.append('kind', kind);
+    if (Platform.OS === 'web') {
+      const blob = picked.file ?? (await (await fetch(picked.uri)).blob());
+      form.append('file', blob, picked.name);
+    } else {
+      // React Native turns this { uri, name, type } object into a file part.
+      form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType } as unknown as Blob);
+    }
+    return request<UploadedMedia>('/media', { method: 'POST', body: form, timeoutMs: 120_000 });
+  },
+};
+
+export const notificationApi = {
+  list: (page: number) =>
+    request<PagedResult<AppNotification>>('/notifications', { screen: 'Notifications', query: { page, pageSize: config.pageSize } }),
+
+  get: (id: string) => request<AppNotification>(`/notifications/${id}`, { screen: 'NotificationDetail' }),
+
+  unreadCount: () => request<{ count: number }>('/notifications/unread-count'),
+
+  markRead: (id: string) => request<AppNotification>(`/notifications/${id}/read`, { method: 'POST' }),
+
+  markAllRead: () => request<void>('/notifications/read-all', { method: 'POST' }),
+};
+
+export const claimApi = {
+  create: (businessId: string) => request<Claim>(`/businesses/${businessId}/claims`, { method: 'POST' }),
+
+  list: (page: number) =>
+    request<PagedResult<Claim>>('/claims', { screen: 'MyClaims', query: { page, pageSize: config.pageSize } }),
+
+  get: (id: string) => request<Claim>(`/claims/${id}`, { screen: 'ClaimDetail' }),
+
+  update: (id: string, body: { notes: string | null; documentUrls: string[]; rowVersion: number }) =>
+    request<Claim>(`/claims/${id}`, { method: 'PUT', body }),
 };
 
 export const catalogApi = {

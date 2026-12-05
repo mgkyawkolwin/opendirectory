@@ -15,12 +15,17 @@ namespace OpenDirectory.Application.Services;
 public sealed class AdminService(
     IUserRepository users,
     IBusinessRepository businesses,
+    IClaimRepository claims,
+    INotificationRepository notifications,
     IRefreshTokenRepository refreshTokens,
     IPageActivityRepository activity,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IPasswordHasher passwordHasher,
     IClock clock,
+    IObjectStorageUrlSigner urlSigner,
+    IValidator<AdminReviewVerificationRequest> reviewVerificationValidator,
+    IValidator<AdminReviewClaimRequest> reviewClaimValidator,
     IValidator<AdminCreateUserRequest> createUserValidator,
     IValidator<AdminUpdateUserRequest> updateUserValidator,
     IValidator<AdminResetPasswordRequest> resetPasswordValidator,
@@ -37,7 +42,7 @@ public sealed class AdminService(
     public async Task<AdminUserDto> GetUserAsync(string id, CancellationToken ct)
     {
         RequireAdmin();
-        return (await LoadUserAsync(id, ct)).ToAdminDto();
+        return (await LoadUserAsync(id, ct)).ToAdminDto(urlSigner);
     }
 
     public async Task<AdminUserDto> CreateUserAsync(AdminCreateUserRequest request, CancellationToken ct)
@@ -45,12 +50,17 @@ public sealed class AdminService(
         var adminId = RequireAdmin();
         await createUserValidator.ValidateAndThrowAsync(request, ct);
 
-        var email = request.Email.Trim().ToLowerInvariant();
-        if (await users.GetByEmailAsync(email, ct) is not null)
+        var username = request.Username.Trim().ToLowerInvariant();
+        if (await users.GetByUsernameAsync(username, ct) is not null)
+            throw new ConflictException(ErrorCodes.UsernameTaken, "This user name is already taken.");
+
+        var email = request.Email.NullIfBlank()?.ToLowerInvariant() ?? string.Empty;
+        if (email.Length > 0 && await users.GetByEmailAsync(email, ct) is not null)
             throw new ConflictException(ErrorCodes.EmailTaken, "An account with this email already exists.");
 
         var user = new User
         {
+            Username = username,
             Email = email,
             PasswordHash = passwordHasher.Hash(request.Password),
             DisplayName = request.DisplayName.Trim(),
@@ -61,7 +71,7 @@ public sealed class AdminService(
         await unitOfWork.SaveChangesAsync(ct);
 
         logger.LogInformation("Admin {AdminId} created user {UserId} with role {Role}", adminId, user.Id, user.Role);
-        return user.ToAdminDto();
+        return user.ToAdminDto(urlSigner);
     }
 
     public async Task<AdminUserDto> UpdateUserAsync(string id, AdminUpdateUserRequest request, CancellationToken ct)
@@ -85,7 +95,7 @@ public sealed class AdminService(
         if (disabling) await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
 
         logger.LogInformation("Admin {AdminId} updated user {UserId}", adminId, id);
-        return user.ToAdminDto();
+        return user.ToAdminDto(urlSigner);
     }
 
     public async Task ResetUserPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct)
@@ -99,6 +109,72 @@ public sealed class AdminService(
         await refreshTokens.RevokeAllForUserAsync(user.Id, clock.UtcNow, ct);
 
         logger.LogInformation("Admin {AdminId} reset the password of user {UserId}", adminId, id);
+    }
+
+    public async Task<AdminUserDto> ReviewVerificationAsync(string id, AdminReviewVerificationRequest request, CancellationToken ct)
+    {
+        var adminId = RequireAdmin();
+        await reviewVerificationValidator.ValidateAndThrowAsync(request, ct);
+
+        var user = await LoadUserAsync(id, ct);
+        user.VerificationStatus = request.Status;
+        user.VerificationNote = request.Note.NullIfBlank();
+        notifications.Add(VerificationNotification(user, request.Status));
+
+        unitOfWork.SetExpectedRowVersion(user, request.RowVersion);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        logger.LogInformation("Admin {AdminId} set verification of user {UserId} to {Status}", adminId, id, request.Status);
+        return user.ToAdminDto(urlSigner);
+    }
+
+    public Task<PagedResult<ClaimDto>> GetClaimsAsync(ClaimListRequest request, CancellationToken ct)
+    {
+        RequireAdmin();
+        var (page, size) = Paging.Normalize(request.Page, request.PageSize);
+        return claims.SearchAsync(new ClaimQuery { Search = request.Search.NullIfBlank(), Status = request.Status, Page = page, PageSize = size }, ct);
+    }
+
+    public async Task<ClaimDto> GetClaimAsync(string id, CancellationToken ct)
+    {
+        RequireAdmin();
+        return await claims.GetDtoAsync(id, ct) ?? throw new NotFoundException(ErrorCodes.ClaimNotFound, "Claim not found.");
+    }
+
+    public async Task<ClaimDto> ReviewClaimAsync(string id, AdminReviewClaimRequest request, CancellationToken ct)
+    {
+        var adminId = RequireAdmin();
+        await reviewClaimValidator.ValidateAndThrowAsync(request, ct);
+
+        var claim = await claims.GetByIdAsync(id, ct) ?? throw new NotFoundException(ErrorCodes.ClaimNotFound, "Claim not found.");
+        if (claim.Status != ClaimStatus.Pending)
+            throw new BusinessRuleException(ErrorCodes.ClaimNotEditable, "This claim has already been reviewed.");
+
+        var now = clock.UtcNow;
+        claim.Status = request.Status;
+        claim.ReviewNote = request.ReviewNote.NullIfBlank();
+        claim.ReviewedAt = now;
+        unitOfWork.SetExpectedRowVersion(claim, request.RowVersion);
+
+        if (request.Status == ClaimStatus.Approved)
+        {
+            var business = await businesses.GetByIdAsync(claim.BusinessId, ct)
+                ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business not found.");
+            business.OwnerUserId = claim.UserId;
+
+            // Only one claimant can win; the other open claims on the same listing are closed.
+            foreach (var other in await claims.GetPendingForBusinessAsync(claim.BusinessId, ct))
+            {
+                if (other.Id == claim.Id) continue;
+                other.Status = ClaimStatus.Rejected;
+                other.ReviewNote = "Another claim for this business was approved.";
+                other.ReviewedAt = now;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Admin {AdminId} set claim {ClaimId} to {Status}", adminId, id, request.Status);
+        return await claims.GetDtoAsync(id, ct) ?? throw new NotFoundException(ErrorCodes.ClaimNotFound, "Claim not found.");
     }
 
     public Task<PagedResult<BusinessSummaryDto>> GetBusinessesAsync(AdminBusinessListRequest request, CancellationToken ct)
@@ -145,6 +221,33 @@ public sealed class AdminService(
             Search = query.Search.NullIfBlank(),
             Platform = query.Platform.NullIfBlank()
         }, ct);
+    }
+
+    /// <summary>The in-app message that tells the user how their verification request was decided.</summary>
+    private static Notification VerificationNotification(User user, VerificationStatus status)
+    {
+        var burmese = user.PreferredLanguage == "my";
+        return status == VerificationStatus.Verified
+            ? new Notification
+            {
+                UserId = user.Id,
+                Type = NotificationType.VerificationApproved,
+                Title = burmese ? "အကောင့် အတည်ပြုပြီးပါပြီ" : "Account verified",
+                Message = burmese
+                    ? "သင့်အကောင့်ကို အတည်ပြုပြီးဖြစ်ပါသည်။"
+                    : "Your verification request was approved. Your account is now verified.",
+                Reason = user.VerificationNote
+            }
+            : new Notification
+            {
+                UserId = user.Id,
+                Type = NotificationType.VerificationRejected,
+                Title = burmese ? "အတည်ပြုရန် တောင်းဆိုမှု ပယ်ချခံရပါသည်" : "Verification request rejected",
+                Message = burmese
+                    ? "သင့်အကောင့် အတည်ပြုရန် တောင်းဆိုမှုကို ပယ်ချလိုက်ပါသည်။ အချက်အလက်များကို စစ်ဆေးပြီး ပြန်လည်တင်သွင်းနိုင်ပါသည်။"
+                    : "Your verification request was rejected. You can review your details and submit a new request.",
+                Reason = user.VerificationNote
+            };
     }
 
     private async Task<User> LoadUserAsync(string id, CancellationToken ct) =>

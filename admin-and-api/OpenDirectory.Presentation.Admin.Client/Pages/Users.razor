@@ -17,7 +17,7 @@
 
 <MudPaper Class="pa-3 mb-3" Elevation="1">
     <div class="d-flex flex-wrap align-center obd-table-toolbar" style="width:100%;gap:12px">
-            <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search by name or email" Immediate="true" DebounceInterval="400"
+            <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search by name, user name or email" Immediate="true" DebounceInterval="400"
                           OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
             <div style="width:150px"><MudSelect T="string" Value="_status" ValueChanged="OnStatusChanged" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense">
@@ -41,6 +41,7 @@
         <MudTh>User</MudTh>
         <MudTh>Role</MudTh>
         <MudTh>Status</MudTh>
+        <MudTh>Verification</MudTh>
         <MudTh>Last sign-in</MudTh>
         <MudTh>Created</MudTh>
         <MudTh Style="text-align:right">Actions</MudTh>
@@ -51,7 +52,7 @@
                 <MudAvatar Size="Size.Small" Color="@(u.Role == "Admin" ? Color.Secondary : Color.Primary)">@JwtParser.Initials(u.DisplayName)</MudAvatar>
                 <div>
                     <div>@u.DisplayName</div>
-                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@u.Email</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@(string.IsNullOrEmpty(u.Username) ? string.Empty : "@" + u.Username + " · ")@(string.IsNullOrEmpty(u.Email) ? "no email" : u.Email)</MudText>
                 </div>
             </div>
         </MudTd>
@@ -61,11 +62,17 @@
         <MudTd DataLabel="Status">
             <MudChip T="string" Size="Size.Small" Color="@(u.IsActive ? Color.Success : Color.Default)">@(u.IsActive ? "Active" : "Disabled")</MudChip>
         </MudTd>
+        <MudTd DataLabel="Verification"><StatusChip Status="@u.VerificationStatus" /></MudTd>
         <MudTd DataLabel="Last sign-in">@Format.Relative(u.LastLoginAt)</MudTd>
         <MudTd DataLabel="Created">@Format.Day(u.CreatedAt)</MudTd>
         <MudTd DataLabel="Actions" Style="text-align:right; white-space:nowrap">
             <div @onclick:stopPropagation="true" style="display:inline-block">
             <MudTooltip Text="Edit"><MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(u)" aria-label="Edit user" /></MudTooltip>
+            @if (u.VerificationStatus != nameof(VerificationStatus.Unverified))
+            {
+                <MudTooltip Text="Review verification"><MudIconButton Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" Color="@(u.VerificationStatus == nameof(VerificationStatus.Pending) ? Color.Warning : Color.Default)"
+                                                                      OnClick="() => ReviewVerificationAsync(u)" aria-label="Review verification" /></MudTooltip>
+            }
             <MudTooltip Text="Reset password"><MudIconButton Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" OnClick="() => ResetPasswordAsync(u)" aria-label="Reset password" /></MudTooltip>
             @if (u.Id != _currentUserId)
             {
@@ -167,6 +174,19 @@
         }
     }
 
+    private async Task ReviewVerificationAsync(AdminUserDto user)
+    {
+        var dialog = await Dialogs.ShowAsync<VerificationReviewDialog>("Review verification",
+            new DialogParameters<VerificationReviewDialog> { { x => x.UserId, user.Id } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Verification updated.", Severity.Success);
+            await ReloadAsync();
+        }
+    }
+
     private async Task ResetPasswordAsync(AdminUserDto user)
     {
         var dialog = await Dialogs.ShowAsync<ResetPasswordDialog>("Reset password",
@@ -174,7 +194,7 @@
             new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true });
         var result = await dialog.Result;
         if (result is { Canceled: false })
-            Snackbar.Add($"Password reset for {user.Email}. Existing sessions were signed out.", Severity.Success);
+            Snackbar.Add($"Password reset for {user.DisplayName}. Existing sessions were signed out.", Severity.Success);
     }
 
     private async Task ToggleActiveAsync(AdminUserDto user)

@@ -18,7 +18,7 @@ public class AuthServiceTests : IDisposable
     }
 
     private static RegisterRequest Reg(string email = "a@b.com") =>
-        new() { Email = email, Password = "Passw0rd!", DisplayName = "Alice" };
+        new() { Username = "user_" + email.Split('@')[0].ToLowerInvariant(), Email = email, Password = "Passw0rd!", DisplayName = "Alice" };
 
     [Fact]
     public async Task Register_creates_user_and_returns_tokens()
@@ -42,7 +42,7 @@ public class AuthServiceTests : IDisposable
 
         var auth = Svc<IAuthService>(out var scope);
         using var _ = scope;
-        var ex = await Assert.ThrowsAsync<ConflictException>(() => auth.RegisterAsync(Reg("A@B.com"), default));
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => auth.RegisterAsync(Reg("A@B.com") with { Username = "someone_else" }, default));
         Assert.Equal(ErrorCodes.EmailTaken, ex.Code);
     }
 

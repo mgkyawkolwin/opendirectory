@@ -37,6 +37,21 @@ public class Business : BaseEntity
     public double RatingAvg { get; set; }
 }
 
+public class BusinessClaim : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string BusinessId { get; set; }
+    public Business? Business { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; }
+    public User? User { get; set; }
+    public ClaimStatus Status { get; set; } = ClaimStatus.Pending;
+    public string? Notes { get; set; }
+    public List<string> DocumentUrls { get; set; } = [];
+    public string? ReviewNote { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
 public class BusinessLike : BaseEntity
 {
     [BsonRepresentation(BsonType.ObjectId)]

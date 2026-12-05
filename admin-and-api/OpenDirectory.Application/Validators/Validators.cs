@@ -1,6 +1,7 @@
 using FluentValidation;
 using OpenDirectory.Application.Contracts.Api;
 using OpenDirectory.Application.Contracts.Admin;
+using OpenDirectory.Domain.Enums;
 
 namespace OpenDirectory.Application.Validators;
 
@@ -13,15 +14,26 @@ internal static class Rules
 
     public static IRuleBuilderOptions<T, string> Language<T>(this IRuleBuilder<T, string> rule) =>
         rule.Must(l => l is "en" or "my").WithMessage("Language must be 'en' or 'my'.");
+
+    public static IRuleBuilderOptions<T, string> Username<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NotEmpty().MinimumLength(3).MaximumLength(30)
+            .Matches("^[A-Za-z0-9._-]+$").WithMessage("User name can only contain letters, digits, '.', '_' and '-'.");
 }
 
 public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
     public RegisterRequestValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().MaximumLength(256).EmailAddress();
+        RuleFor(x => x.Username).Username();
         RuleFor(x => x.Password).Password();
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(50);
+        RuleFor(x => x.Address).MaximumLength(500);
+        RuleFor(x => x.State).MaximumLength(100);
+        RuleFor(x => x.City).MaximumLength(100);
+        RuleFor(x => x.CountryCode).Length(2).When(x => !string.IsNullOrWhiteSpace(x.CountryCode));
+        RuleFor(x => x.AvatarUrl).MaximumLength(500);
         RuleFor(x => x.PreferredLanguage!).Language().When(x => x.PreferredLanguage is not null);
     }
 }
@@ -30,7 +42,10 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
     public LoginRequestValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().MaximumLength(256);
+        RuleFor(x => x.Username).MaximumLength(256);
+        RuleFor(x => x.Email).MaximumLength(256);
+        RuleFor(x => x.Email).NotEmpty().WithMessage("User name is required.")
+            .When(x => string.IsNullOrWhiteSpace(x.Username));
         RuleFor(x => x.Password).NotEmpty().MaximumLength(100);
     }
 }
@@ -57,7 +72,36 @@ public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProf
     {
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.AvatarUrl).MaximumLength(500);
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(50);
+        RuleFor(x => x.Address).MaximumLength(500);
+        RuleFor(x => x.State).MaximumLength(100);
+        RuleFor(x => x.City).MaximumLength(100);
+        RuleFor(x => x.CountryCode).Length(2).When(x => !string.IsNullOrWhiteSpace(x.CountryCode));
         RuleFor(x => x.PreferredLanguage).Language();
+    }
+}
+
+public sealed class SubmitVerificationRequestValidator : AbstractValidator<SubmitVerificationRequest>
+{
+    public SubmitVerificationRequestValidator()
+    {
+        RuleFor(x => x.IdFrontImageUrl).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.IdBackImageUrl).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(50);
+    }
+}
+
+public sealed class UpdateClaimRequestValidator : AbstractValidator<UpdateClaimRequest>
+{
+    public UpdateClaimRequestValidator()
+    {
+        RuleFor(x => x.Notes).MaximumLength(4000);
+        RuleFor(x => x.DocumentUrls)
+            .Must(urls => urls is null || urls.Count <= 10).WithMessage("A claim can contain up to 10 documents.");
+        RuleForEach(x => x.DocumentUrls).MaximumLength(500);
+        RuleFor(x => x.RowVersion).GreaterThan(0);
     }
 }
 
@@ -143,11 +187,34 @@ public sealed class AdminCreateUserRequestValidator : AbstractValidator<AdminCre
 {
     public AdminCreateUserRequestValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().MaximumLength(256).EmailAddress();
+        RuleFor(x => x.Username).Username();
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Password).Password();
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Role).IsInEnum();
         RuleFor(x => x.PreferredLanguage).Language();
+    }
+}
+
+public sealed class AdminReviewVerificationRequestValidator : AbstractValidator<AdminReviewVerificationRequest>
+{
+    public AdminReviewVerificationRequestValidator()
+    {
+        RuleFor(x => x.Status).Must(s => s is VerificationStatus.Verified or VerificationStatus.Rejected)
+            .WithMessage("Status must be Verified or Rejected.");
+        RuleFor(x => x.Note).MaximumLength(1000);
+        RuleFor(x => x.RowVersion).GreaterThan(0);
+    }
+}
+
+public sealed class AdminReviewClaimRequestValidator : AbstractValidator<AdminReviewClaimRequest>
+{
+    public AdminReviewClaimRequestValidator()
+    {
+        RuleFor(x => x.Status).Must(s => s is ClaimStatus.Approved or ClaimStatus.Rejected)
+            .WithMessage("Status must be Approved or Rejected.");
+        RuleFor(x => x.ReviewNote).MaximumLength(2000);
+        RuleFor(x => x.RowVersion).GreaterThan(0);
     }
 }
 

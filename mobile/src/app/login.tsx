@@ -12,20 +12,19 @@ import { TextField } from '@/components/TextField';
 import { useAuth } from '@/store/auth';
 import { spacing } from '@/theme';
 import { errorMessage } from '@/utils/errors';
-import { isEmail } from '@/utils/validation';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
   const setSession = useAuth((s) => s.setSession);
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     const next: typeof errors = {};
-    if (!isEmail(email)) next.email = t('auth.emailRequired');
+    if (!username.trim()) next.username = t('auth.loginIdRequired');
     if (!password) next.password = t('auth.passwordRequired');
     setErrors(next);
     setFormError(undefined);
@@ -33,7 +32,7 @@ export default function LoginScreen() {
 
     setBusy(true);
     try {
-      await setSession(await authApi.login({ email: email.trim(), password }));
+      await setSession(await authApi.login({ username: username.trim(), password }));
       leaveAuthFlow();
     } catch (e) {
       setFormError(errorMessage(e));
@@ -51,14 +50,14 @@ export default function LoginScreen() {
         </AppText>
 
         <TextField
-          testID="login-email"
-          label={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
+          testID="login-username"
+          label={t('auth.usernameOrEmail')}
+          value={username}
+          onChangeText={setUsername}
           autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          error={errors.email}
+          autoCorrect={false}
+          autoComplete="username"
+          error={errors.username}
         />
         <TextField
           testID="login-password"

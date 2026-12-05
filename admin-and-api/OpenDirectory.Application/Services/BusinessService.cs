@@ -15,6 +15,7 @@ public sealed class BusinessService(
     ICatalogRepository catalog,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
+    IObjectStorageUrlSigner urlSigner,
     IValidator<CreateBusinessRequest> createValidator,
     IValidator<UpdateBusinessRequest> updateValidator,
     ILogger<BusinessService> logger) : IBusinessService
@@ -40,6 +41,12 @@ public sealed class BusinessService(
     public async Task<BusinessDetailDto> CreateAsync(CreateBusinessRequest request, CancellationToken ct)
     {
         var userId = RequireUser();
+        request = request with
+        {
+            BannerImageUrl = urlSigner.ToObjectName(request.BannerImageUrl),
+            LogoImageUrl = urlSigner.ToObjectName(request.LogoImageUrl),
+            GalleryImageUrls = ToObjectNames(request.GalleryImageUrls)
+        };
         await createValidator.ValidateAndThrowAsync(request, ct);
         await EnsureReferencesAsync(request, ct);
 
@@ -60,6 +67,12 @@ public sealed class BusinessService(
     public async Task<BusinessDetailDto> UpdateAsync(string id, UpdateBusinessRequest request, CancellationToken ct)
     {
         var userId = RequireUser();
+        request = request with
+        {
+            BannerImageUrl = urlSigner.ToObjectName(request.BannerImageUrl),
+            LogoImageUrl = urlSigner.ToObjectName(request.LogoImageUrl),
+            GalleryImageUrls = ToObjectNames(request.GalleryImageUrls)
+        };
         await updateValidator.ValidateAndThrowAsync(request, ct);
 
         var business = await businesses.GetByIdAsync(id, ct) ?? throw NotFound();
@@ -84,6 +97,10 @@ public sealed class BusinessService(
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Business deleted {BusinessId} by {UserId}", id, userId);
     }
+
+    // Clients echo the signed URLs they received; only the stored object names are persisted.
+    private List<string>? ToObjectNames(List<string>? urls) =>
+        urls?.Select(urlSigner.ToObjectName).Where(url => url is not null).Select(url => url!).ToList();
 
     private async Task EnsureReferencesAsync(BusinessInput input, CancellationToken ct)
     {

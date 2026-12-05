@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useSyncMe } from '@/hooks/useHelpers';
 import { syncLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
@@ -22,6 +23,7 @@ function useAppQueryClient() {
 function ThemedStack() {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
+  useSyncMe();
 
   return (
     <>
@@ -41,6 +43,11 @@ function ThemedStack() {
         <Stack.Screen name="business/form" options={{ title: t('titles.addBusiness') }} />
         <Stack.Screen name="my-businesses" options={{ title: t('titles.myBusinesses') }} />
         <Stack.Screen name="edit-profile" options={{ title: t('titles.editProfile') }} />
+        <Stack.Screen name="settings" options={{ title: t('titles.settings') }} />
+        <Stack.Screen name="verify" options={{ title: t('titles.verify') }} />
+        <Stack.Screen name="claim/[id]" options={{ title: t('titles.claim') }} />
+        <Stack.Screen name="notifications" options={{ title: t('titles.notifications') }} />
+        <Stack.Screen name="notification/[id]" options={{ title: t('titles.notification') }} />
       </Stack>
     </>
   );

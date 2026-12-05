@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddScoped<IBusinessRepository, BusinessRepository>();
         services.AddScoped<IEngagementRepository, EngagementRepository>();
+        services.AddScoped<IClaimRepository, ClaimRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IPageActivityRepository, PageActivityRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         return services;

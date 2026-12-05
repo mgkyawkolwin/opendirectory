@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Linking, StyleSheet, View } from 'react-native';
+import { Image, Linking, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Avatar, Badge } from '@/components/Chips';
+import { ImageGallery } from '@/components/ImageGallery';
 import { Card, Screen } from '@/components/Layout';
 import { PagedList } from '@/components/PagedList';
 import { RatingStars } from '@/components/RatingStars';
@@ -16,11 +17,13 @@ import { businessApi } from '@/api/endpoints';
 import type { BusinessDetail, Rating } from '@/api/types';
 import { useRequireAuth } from '@/hooks/useHelpers';
 import { useBusiness, useRateBusiness, useRatings, useToggleFavorite, useToggleLike } from '@/hooks/useBusinesses';
+import { useCreateClaim } from '@/hooks/useClaims';
 import { localizedName } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
 import { radius, spacing, useTheme } from '@/theme';
 import { errorMessage } from '@/utils/errors';
+import { alert } from '@/utils/alert';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
@@ -57,7 +60,7 @@ function RatingForm({ business }: { business: BusinessDetail }) {
     }
     setError(undefined);
     rate.mutate({ rating: value, comment: comment.trim() || null }, {
-      onSuccess: () => Alert.alert(t('business.ratingSaved')),
+      onSuccess: () => alert(t('business.ratingSaved')),
       onError: (e) => setError(errorMessage(e)),
     });
   };
@@ -102,9 +105,11 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
   const requireAuth = useRequireAuth();
   const like = useToggleLike(business.id);
   const favorite = useToggleFavorite(business.id);
+  const createClaim = useCreateClaim();
 
   const isOwner = user?.id === business.ownerUserId;
   const canRate = !isOwner && business.status === 'Approved';
+  const canClaim = canRate;
   const category = localizedName({ nameEn: business.categoryNameEn, nameMy: business.categoryNameMy }, language);
   const socialLinks = [
     { label: 'Facebook', icon: 'logo-facebook' as const, url: business.facebookUrl },
@@ -115,15 +120,21 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
   const location = [business.address, business.city, business.state, business.countryCode].filter(Boolean).join(', ');
   const statusTone = business.status === 'Approved' ? 'success' : business.status === 'Pending' ? 'warning' : 'danger';
   const mapUrlValue = mapUrl(business);
+
+  const claim = () => {
+    if (!requireAuth()) return;
+    createClaim.mutate(business.id, {
+      onSuccess: (c) => router.push({ pathname: '/claim/[id]', params: { id: c.id } }),
+      onError: (e) => alert(errorMessage(e)),
+    });
+  };
   const [mapImageUrl, setMapImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    if (!business.mapLocationUrl) {
-      setMapImageUrl(null);
-      return;
-    }
+    // Without a map link there is nothing to load (and the preview below is not rendered).
+    if (!business.mapLocationUrl) return;
 
+    let active = true;
     void businessApi.mapPreview(business.mapLocationUrl)
       .then((r) => {
         if (active) setMapImageUrl(r.imageUrl);
@@ -201,11 +212,12 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
           onPress={() => requireAuth() && favorite.mutate(!business.isFavorite)}
         />
       </View>
-      <View style={styles.actions}>
-        {business.phone ? <Button style={styles.action} variant="secondary" icon="call-outline" title={t('business.call')} onPress={() => open(`tel:${business.phone}`)} /> : null}
-        {business.website ? <Button style={styles.action} variant="secondary" icon="globe-outline" title={t('business.openWebsite')} onPress={() => open(business.website as string)} /> : null}
-        <Button style={styles.action} variant="secondary" icon="map-outline" title={t('business.openMap')} onPress={() => open(mapUrl(business))} />
-      </View>
+      {business.phone || business.website ? (
+        <View style={styles.actions}>
+          {business.phone ? <Button style={styles.action} variant="secondary" icon="call-outline" title={t('business.call')} onPress={() => open(`tel:${business.phone}`)} /> : null}
+          {business.website ? <Button style={styles.action} variant="secondary" icon="globe-outline" title={t('business.openWebsite')} onPress={() => open(business.website as string)} /> : null}
+        </View>
+      ) : null}
       {isOwner ? (
         <Button
           testID="edit-business"
@@ -216,6 +228,17 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
         />
       ) : null}
 
+      {canClaim ? (
+        <Button
+          testID="claim-business"
+          variant="outline"
+          icon="ribbon-outline"
+          title={t('claims.claimButton')}
+          loading={createClaim.isPending}
+          onPress={claim}
+        />
+      ) : null}
+
       {business.description ? (
         <Card style={styles.section}>
           <AppText variant="heading">{t('business.about')}</AppText>
@@ -223,13 +246,29 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
         </Card>
       ) : null}
 
-      {business.phone || business.email || business.website || location ? (
+      {business.galleryImageUrls && business.galleryImageUrls.length > 0 ? (
+        <Card style={styles.section}>
+          <AppText variant="heading">{t('business.gallery')}</AppText>
+          <ImageGallery images={business.galleryImageUrls} />
+        </Card>
+      ) : null}
+
+      {business.phone || business.email || business.website || location || business.mapLocationUrl ? (
         <Card style={styles.section}>
           <AppText variant="heading">{t('business.contact')}</AppText>
           {business.phone ? <InfoRow icon="call-outline" label={t('business.phone')} value={business.phone} onPress={() => open(`tel:${business.phone}`)} /> : null}
           {business.email ? <InfoRow icon="mail-outline" label={t('business.email')} value={business.email} onPress={() => open(`mailto:${business.email}`)} /> : null}
           {business.website ? <InfoRow icon="globe-outline" label={t('business.website')} value={business.website} onPress={() => open(business.website as string)} /> : null}
           {location ? <InfoRow icon="location-outline" label={t('business.address')} value={location} /> : null}
+          {business.mapLocationUrl ? (
+            <>
+              <InfoRow icon="map-outline" label={t('business.mapLocation')} value={business.mapLocationUrl} onPress={() => open(mapUrlValue)} />
+              {mapImageUrl ? <Image testID="map-preview" source={{ uri: mapImageUrl }} style={styles.mapPreview} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+            </>
+          ) : null}
+          {business.mapLocationUrl || location ? (
+            <Button testID="open-map" style={styles.action} variant="secondary" icon="map-outline" title={t('business.openMap')} onPress={() => open(mapUrlValue)} />
+          ) : null}
         </Card>
       ) : null}
 
@@ -239,14 +278,6 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
           {socialLinks.map((s) => (
             <InfoRow key={s.label} icon={s.icon} label={s.label} value={s.label} onPress={() => open(s.url)} />
           ))}
-        </Card>
-      ) : null}
-
-      {business.mapLocationUrl ? (
-        <Card style={styles.section}>
-          <AppText variant="heading">{t('business.mapLocation')}</AppText>
-          {mapImageUrl ? <Image source={{ uri: mapImageUrl }} style={styles.mapPreview} accessibilityIgnoresInvertColors /> : null}
-          <Button style={styles.action} variant="secondary" icon="open-outline" title={t('business.openMap')} onPress={() => open(mapUrlValue)} />
         </Card>
       ) : null}
 

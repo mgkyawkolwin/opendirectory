@@ -7,10 +7,22 @@ namespace OpenDirectory.Domain.Entities;
 
 public class User : BaseEntity
 {
+    /// <summary>Lower-case sign-in name. Null only for accounts created before usernames existed.</summary>
+    public string? Username { get; set; }
+    /// <summary>Empty when the user has not provided an email address.</summary>
     public string Email { get; set; } = string.Empty;
     public string? PasswordHash { get; set; }
     public string DisplayName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+    public string? State { get; set; }
+    public string? City { get; set; }
+    public string? CountryCode { get; set; }
     public string? AvatarUrl { get; set; }
+    public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.Unverified;
+    public string? IdFrontImageUrl { get; set; }
+    public string? IdBackImageUrl { get; set; }
+    public string? VerificationNote { get; set; }
     public UserRole Role { get; set; } = UserRole.User;
     public string PreferredLanguage { get; set; } = "en";
     public bool IsActive { get; set; } = true;

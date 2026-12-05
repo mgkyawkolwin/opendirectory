@@ -76,6 +76,9 @@ internal sealed class GoogleCloudBusinessMediaStorage : IBusinessMediaStorage
             BusinessMediaKind.Banner => "businesses/banners",
             BusinessMediaKind.Logo => "businesses/logos",
             BusinessMediaKind.Gallery => "businesses/gallery",
+            BusinessMediaKind.Avatar => "users/avatars",
+            BusinessMediaKind.IdDocument => "users/identity",
+            BusinessMediaKind.ClaimDocument => "businesses/claims",
             _ => "businesses/media"
         };
         var extension = GetExtension(fileName, contentType);
@@ -94,6 +97,7 @@ internal sealed class GoogleCloudBusinessMediaStorage : IBusinessMediaStorage
             "image/png" => ".png",
             "image/webp" => ".webp",
             "image/gif" => ".gif",
+            "application/pdf" => ".pdf",
             _ => ".bin"
         };
     }

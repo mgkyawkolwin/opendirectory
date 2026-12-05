@@ -13,6 +13,7 @@ public sealed class SeedOptions
     public const string SectionName = "Seed";
 
     public bool Enabled { get; set; }
+    public string? AdminUsername { get; set; }
     public string? AdminEmail { get; set; }
     public string? AdminPassword { get; set; }
     public bool DemoData { get; set; }
@@ -43,6 +44,7 @@ public static class DataSeeder
             {
                 admin = new User
                 {
+                    Username = string.IsNullOrWhiteSpace(options.AdminUsername) ? "admin" : options.AdminUsername.Trim().ToLowerInvariant(),
                     Email = email,
                     DisplayName = "Administrator",
                     PasswordHash = hasher.Hash(options.AdminPassword),
@@ -163,6 +165,7 @@ public static class DataSeeder
 
             var user = new User
             {
+                Username = email.Split('@')[0],
                 Email = email,
                 DisplayName = displayName,
                 PasswordHash = hasher.Hash("Demo1234!")

@@ -40,6 +40,7 @@ public static class Format
     public static Color StatusColor(string status) => status switch
     {
         nameof(BusinessStatus.Approved) => Color.Success,
+        nameof(VerificationStatus.Verified) => Color.Success,
         nameof(BusinessStatus.Pending) => Color.Warning,
         nameof(BusinessStatus.Rejected) => Color.Error,
         nameof(BusinessStatus.Disabled) => Color.Default,

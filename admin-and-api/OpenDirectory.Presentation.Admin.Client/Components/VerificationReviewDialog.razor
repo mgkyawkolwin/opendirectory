@@ -1,0 +1,129 @@
+@inject IUsersApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" />
+        }
+        else if (_user is null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
+        }
+        else
+        {
+            <div class="d-flex align-center justify-space-between mb-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1">@_user.DisplayName</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@@@(_user.Username ?? "—") · @(string.IsNullOrEmpty(_user.Email) ? "no email" : _user.Email) · @(_user.Phone ?? "no phone")</MudText>
+                    @if (!string.IsNullOrWhiteSpace(_user.Address))
+                    {
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption">@_user.Address</MudText>
+                    }
+                    @if (LocationText() is { } location)
+                    {
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption">@location</MudText>
+                    }
+                </div>
+                <StatusChip Status="@_user.VerificationStatus" />
+            </div>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+            }
+
+            @if (string.IsNullOrEmpty(_user.IdFrontImageUrl) && string.IsNullOrEmpty(_user.IdBackImageUrl))
+            {
+                <MudText Class="mud-text-secondary mb-3">This user has not submitted ID documents.</MudText>
+            }
+            else
+            {
+                <div class="obd-id-grid">
+                    <div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">ID front</MudText>
+                        <a href="@_user.IdFrontImageUrl" target="_blank" rel="noopener"><img src="@_user.IdFrontImageUrl" alt="ID front" /></a>
+                    </div>
+                    <div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">ID back</MudText>
+                        <a href="@_user.IdBackImageUrl" target="_blank" rel="noopener"><img src="@_user.IdBackImageUrl" alt="ID back" /></a>
+                    </div>
+                </div>
+            }
+
+            <MudTextField @bind-Value="_note" Class="mt-3" Label="Reason / note (sent to the user; shown when rejecting)" Variant="Variant.Outlined" Lines="2" MaxLength="1000" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Close</MudButton>
+        @if (_user is not null)
+        {
+            <MudButton Color="Color.Error" Variant="Variant.Outlined" OnClick="() => ReviewAsync(VerificationStatus.Rejected)" Disabled="_busy">Reject</MudButton>
+            <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="() => ReviewAsync(VerificationStatus.Verified)"
+                       Disabled="@(_busy || string.IsNullOrEmpty(_user.IdFrontImageUrl))">Verify</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private AdminUserDto? _user;
+    private string _note = string.Empty;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string UserId { get; set; } = string.Empty;
+
+    // Signed image URLs are short-lived, so the user is always loaded fresh when the dialog opens.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _user = await Api.GetAsync(UserId);
+            _note = _user.VerificationNote ?? string.Empty;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string? LocationText()
+    {
+        var parts = new[] { _user?.City, _user?.State, _user?.CountryCode }.Where(p => !string.IsNullOrWhiteSpace(p));
+        var text = string.Join(", ", parts);
+        return text.Length == 0 ? null : text;
+    }
+
+    private async Task ReviewAsync(VerificationStatus status)
+    {
+        if (_user is null) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var saved = await Api.ReviewVerificationAsync(_user.Id, new AdminReviewVerificationRequest
+            {
+                Status = status,
+                Note = _note,
+                RowVersion = _user.RowVersion
+            });
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.IsConflict ? "This user was changed by someone else. Close the dialog and reopen it." : ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,8 @@ import { ApiError } from '@/api/errors';
 import type { BusinessDetail, BusinessInput } from '@/api/types';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { GalleryItem, GalleryUploader } from '@/components/GalleryUploader';
+import { ImageUploadField } from '@/components/ImageUploadField';
 import { Screen } from '@/components/Layout';
 import { SelectField } from '@/components/SelectSheet';
 import { ErrorState, Loading } from '@/components/StateViews';
@@ -18,6 +20,7 @@ import { useAuth } from '@/store/auth';
 import { spacing } from '@/theme';
 import { errorMessage, fieldError } from '@/utils/errors';
 import { blankToNull, isEmail, isHttpUrl } from '@/utils/validation';
+import { alert } from '@/utils/alert';
 
 interface FormState {
   name: string;
@@ -79,6 +82,8 @@ const fromBusiness = (b: BusinessDetail): FormState => ({
   logoImageUrl: b.logoImageUrl ?? '',
 });
 
+const galleryFrom = (b: BusinessDetail): GalleryItem[] => (b.galleryImageUrls ?? []).map((url) => ({ value: url, preview: url }));
+
 type Errors = Partial<Record<keyof FormState, string>>;
 
 const SOCIAL_KEYS = ['facebookUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl'] as const;
@@ -97,12 +102,14 @@ export default function BusinessFormScreen() {
   const [form, setForm] = useState<FormState>(empty);
   const [rowVersion, setRowVersion] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   // Populate (or re-populate after a version change) the form from the loaded business.
   if (existing.data && existing.data.rowVersion !== rowVersion) {
     setForm(fromBusiness(existing.data));
+    setGallery(galleryFrom(existing.data));
     setRowVersion(existing.data.rowVersion);
   }
 
@@ -118,8 +125,6 @@ export default function BusinessFormScreen() {
     for (const key of SOCIAL_KEYS) {
       if (form[key].trim() && !isHttpUrl(form[key])) next[key] = t('form.invalidUrl');
     }
-    if (form.bannerImageUrl.trim() && !isHttpUrl(form.bannerImageUrl)) next.bannerImageUrl = t('form.invalidUrl');
-    if (form.logoImageUrl.trim() && !isHttpUrl(form.logoImageUrl)) next.logoImageUrl = t('form.invalidUrl');
     if (form.mapLocationUrl.trim() && !isHttpUrl(form.mapLocationUrl)) next.mapLocationUrl = t('form.invalidUrl');
     return next;
   };
@@ -142,6 +147,7 @@ export default function BusinessFormScreen() {
     mapLocationUrl: blankToNull(form.mapLocationUrl),
     bannerImageUrl: blankToNull(form.bannerImageUrl),
     logoImageUrl: blankToNull(form.logoImageUrl),
+    galleryImageUrls: gallery.map((g) => g.value),
   });
 
   const submit = async () => {
@@ -160,7 +166,7 @@ export default function BusinessFormScreen() {
       await queryClient.invalidateQueries({ queryKey: ['businesses'] });
 
       const message = editing ? t('form.updated') : saved.status === 'Pending' && !isAdmin ? t('form.createdPending') : t('form.created');
-      Alert.alert(message);
+      alert(message);
       if (editing) router.back();
       else router.replace(`/business/${saved.id}`);
     } catch (e) {
@@ -169,9 +175,10 @@ export default function BusinessFormScreen() {
         const fresh = await existing.refetch();
         if (fresh.data) {
           setForm(fromBusiness(fresh.data));
+          setGallery(galleryFrom(fresh.data));
           setRowVersion(fresh.data.rowVersion);
         }
-        Alert.alert(t('form.conflictTitle'), t('form.conflictMessage'));
+        alert(t('form.conflictTitle'), t('form.conflictMessage'));
       } else {
         setErrors({
           name: fieldError(e, 'name'),
@@ -193,7 +200,7 @@ export default function BusinessFormScreen() {
   };
 
   const confirmDelete = () =>
-    Alert.alert(t('form.deleteTitle'), t('form.deleteMessage'), [
+    alert(t('form.deleteTitle'), t('form.deleteMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
@@ -203,7 +210,7 @@ export default function BusinessFormScreen() {
             await businessApi.remove(id as string);
             queryClient.removeQueries({ queryKey: queryKeys.detail(id as string) });
             await queryClient.invalidateQueries({ queryKey: ['businesses'] });
-            Alert.alert(t('form.deleted'));
+            alert(t('form.deleted'));
             router.dismissAll();
           } catch (e) {
             setFormError(errorMessage(e));
@@ -269,8 +276,9 @@ export default function BusinessFormScreen() {
           <TextField label={t('form.instagram')} value={form.instagramUrl} onChangeText={set('instagramUrl')} autoCapitalize="none" keyboardType="url" error={errors.instagramUrl} />
           <TextField label={t('form.tiktok')} value={form.tiktokUrl} onChangeText={set('tiktokUrl')} autoCapitalize="none" keyboardType="url" error={errors.tiktokUrl} />
           <TextField label={t('form.youtube')} value={form.youtubeUrl} onChangeText={set('youtubeUrl')} autoCapitalize="none" keyboardType="url" error={errors.youtubeUrl} />
-          <TextField label={t('form.headerImageUrl')} value={form.bannerImageUrl} onChangeText={set('bannerImageUrl')} autoCapitalize="none" keyboardType="url" error={errors.bannerImageUrl} />
-          <TextField label={t('form.logoImageUrl')} value={form.logoImageUrl} onChangeText={set('logoImageUrl')} autoCapitalize="none" keyboardType="url" error={errors.logoImageUrl} />
+          <ImageUploadField testID="form-banner" label={t('form.headerImage')} kind="Banner" value={form.bannerImageUrl} onChange={set('bannerImageUrl')} />
+          <ImageUploadField testID="form-logo" label={t('form.logoImage')} kind="Logo" value={form.logoImageUrl} onChange={set('logoImageUrl')} shape="square" />
+          <GalleryUploader testID="form-gallery" items={gallery} onChange={setGallery} />
 
           {formError ? (
             <AppText tone="danger" style={styles.error} testID="form-error">

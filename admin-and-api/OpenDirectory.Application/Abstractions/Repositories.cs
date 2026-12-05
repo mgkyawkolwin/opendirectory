@@ -10,10 +10,30 @@ public interface IUserRepository
 {
     Task<User?> GetByIdAsync(string id, CancellationToken ct);
     Task<User?> GetByEmailAsync(string email, CancellationToken ct);
+    Task<User?> GetByUsernameAsync(string username, CancellationToken ct);
     Task<User?> GetByExternalLoginAsync(ExternalProvider provider, string providerKey, CancellationToken ct);
     void Add(User user);
     void AddExternalLogin(UserExternalLogin login);
     Task<PagedResult<AdminUserDto>> SearchAsync(AdminUserQuery query, CancellationToken ct);
+}
+
+public interface INotificationRepository
+{
+    void Add(Notification notification);
+    Task<Notification?> GetByIdAsync(string id, string userId, CancellationToken ct);
+    Task<IReadOnlyList<Notification>> GetUnreadAsync(string userId, CancellationToken ct);
+    Task<int> CountUnreadAsync(string userId, CancellationToken ct);
+    Task<PagedResult<NotificationDto>> SearchAsync(string userId, int page, int pageSize, CancellationToken ct);
+}
+
+public interface IClaimRepository
+{
+    Task<BusinessClaim?> GetByIdAsync(string id, CancellationToken ct);
+    Task<BusinessClaim?> FindPendingAsync(string businessId, string userId, CancellationToken ct);
+    Task<IReadOnlyList<BusinessClaim>> GetPendingForBusinessAsync(string businessId, CancellationToken ct);
+    void Add(BusinessClaim claim);
+    Task<ClaimDto?> GetDtoAsync(string id, CancellationToken ct);
+    Task<PagedResult<ClaimDto>> SearchAsync(ClaimQuery query, CancellationToken ct);
 }
 
 public interface IRefreshTokenRepository

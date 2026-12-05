@@ -3,8 +3,13 @@ export type BusinessStatus = 'Pending' | 'Approved' | 'Rejected' | 'Disabled';
 export type BusinessSort = 'Newest' | 'TopRated' | 'MostLiked' | 'Name';
 export type SocialProvider = 'Google' | 'Facebook';
 
+export type VerificationStatus = 'Unverified' | 'Pending' | 'Verified' | 'Rejected';
+export type ClaimStatus = 'Pending' | 'Approved' | 'Rejected';
+export type MediaKind = 'Banner' | 'Logo' | 'Gallery' | 'Avatar' | 'IdDocument' | 'ClaimDocument';
+
 export interface User {
   id: string;
+  /** Empty string when the user has not given an email address. */
   email: string;
   displayName: string;
   avatarUrl: string | null;
@@ -12,6 +17,14 @@ export interface User {
   preferredLanguage: string;
   isActive: boolean;
   rowVersion: number;
+  username?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  state?: string | null;
+  city?: string | null;
+  countryCode?: string | null;
+  verificationStatus?: VerificationStatus;
+  verificationNote?: string | null;
 }
 
 export interface AuthResponse {
@@ -83,6 +96,7 @@ export interface BusinessDetail {
   mapLocationUrl: string | null;
   bannerImageUrl: string | null;
   logoImageUrl: string | null;
+  galleryImageUrls?: string[];
   status: BusinessStatus;
   likeCount: number;
   favoriteCount: number;
@@ -136,6 +150,45 @@ export interface BusinessInput {
   mapLocationUrl?: string | null;
   bannerImageUrl?: string | null;
   logoImageUrl?: string | null;
+  galleryImageUrls?: string[];
+}
+
+export interface UploadedMedia {
+  /** Stored object name; this is what gets saved on the business / claim / user. */
+  objectName: string;
+  /** Short-lived URL that can be used to preview the upload. */
+  signedUrl: string;
+}
+
+export interface Claim {
+  id: string;
+  businessId: string;
+  businessName: string;
+  businessLogoImageUrl: string | null;
+  userId: string;
+  userDisplayName: string;
+  userEmail: string;
+  status: ClaimStatus;
+  notes: string | null;
+  documentUrls: string[];
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reviewedAt: string | null;
+  rowVersion: number;
+}
+
+export type NotificationType = 'VerificationApproved' | 'VerificationRejected';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  /** Free text from the reviewer, e.g. why a request was rejected. */
+  reason: string | null;
+  isRead: boolean;
+  createdAt: string;
 }
 
 export interface MapLinkPreviewResponse {

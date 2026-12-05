@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
@@ -8,6 +8,7 @@ import { spacing } from '@/theme';
 import { errorMessage } from '@/utils/errors';
 import { SocialAuthCancelled, SocialAuthNotConfigured, useSocialSignIn } from '@/hooks/useSocialSignIn';
 import type { SocialProvider } from '@/api/types';
+import { alert } from '@/utils/alert';
 
 /** Navigates away from the auth screens after a successful sign-in/registration. */
 export function leaveAuthFlow() {
@@ -26,7 +27,7 @@ export function SocialButtons() {
       leaveAuthFlow();
     } catch (e) {
       if (e instanceof SocialAuthCancelled) return;
-      Alert.alert(
+      alert(
         t('errors.title'),
         e instanceof SocialAuthNotConfigured ? t('auth.socialNotConfigured') : errorMessage(e),
       );

@@ -29,6 +29,7 @@ public static class GatewayExtensions
         MapDashboard(secured);
         MapUsers(secured.MapGroup("/users"));
         MapBusinesses(secured.MapGroup("/businesses"));
+        MapClaims(secured.MapGroup("/claims"));
         MapCatalog(secured.MapGroup("/catalog"));
         MapActivity(secured.MapGroup("/activity"));
 
@@ -61,12 +62,13 @@ public static class GatewayExtensions
     private static void MapUsers(RouteGroupBuilder group)
     {
         group.MapGet("/", async (IAdminService admin, CancellationToken ct,
-            string? search, bool? isActive, UserRole? role, int page = 1, int pageSize = 20) =>
+            string? search, bool? isActive, UserRole? role, VerificationStatus? verification, int page = 1, int pageSize = 20) =>
             Results.Ok(await admin.GetUsersAsync(new AdminUserQuery
             {
                 Search = search,
                 IsActive = isActive,
                 Role = role,
+                Verification = verification,
                 Page = page,
                 PageSize = pageSize
             }, ct)));
@@ -82,6 +84,9 @@ public static class GatewayExtensions
 
         group.MapPut("/{id}", async (string id, AdminUpdateUserRequest request, IAdminService admin, CancellationToken ct) =>
             Results.Ok(await admin.UpdateUserAsync(id, request, ct)));
+
+        group.MapPut("/{id}/verification", async (string id, AdminReviewVerificationRequest request, IAdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.ReviewVerificationAsync(id, request, ct)));
 
         group.MapPost("/{id}/reset-password", async (string id, AdminResetPasswordRequest request, IAdminService admin, CancellationToken ct) =>
         {
@@ -173,6 +178,25 @@ public static class GatewayExtensions
             var imageUrl = await resolver.GetPreviewImageUrlAsync(url, ct);
             return Results.Ok(new MapLinkPreviewResponse(imageUrl));
         });
+    }
+
+    private static void MapClaims(RouteGroupBuilder group)
+    {
+        group.MapGet("/", async (IAdminService admin, CancellationToken ct,
+            string? search, ClaimStatus? status, int page = 1, int pageSize = 20) =>
+            Results.Ok(await admin.GetClaimsAsync(new ClaimListRequest
+            {
+                Search = search,
+                Status = status,
+                Page = page,
+                PageSize = pageSize
+            }, ct)));
+
+        group.MapGet("/{id}", async (string id, IAdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.GetClaimAsync(id, ct)));
+
+        group.MapPut("/{id}/review", async (string id, AdminReviewClaimRequest request, IAdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.ReviewClaimAsync(id, request, ct)));
     }
 
     private static void MapCatalog(RouteGroupBuilder group)

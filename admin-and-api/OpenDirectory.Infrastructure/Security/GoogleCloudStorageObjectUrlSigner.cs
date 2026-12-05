@@ -48,6 +48,16 @@ internal sealed class GoogleCloudStorageObjectUrlSigner : IObjectStorageUrlSigne
             return null;
 
         var normalizedObjectName = objectName.Trim();
+        if (Uri.TryCreate(normalizedObjectName, UriKind.Absolute, out var absolute)
+            && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps))
+        {
+            // A URL of our own bucket (e.g. an expired signed URL echoed back by a client) is re-signed;
+            // any other URL (social avatars and the like) is returned untouched.
+            var extracted = ExtractObjectName(absolute);
+            if (extracted is null) return normalizedObjectName;
+            normalizedObjectName = extracted;
+        }
+
         if (_urlSigner is null || string.IsNullOrWhiteSpace(_bucketName))
             return normalizedObjectName;
 
@@ -60,6 +70,34 @@ internal sealed class GoogleCloudStorageObjectUrlSigner : IObjectStorageUrlSigne
             _logger.LogError(ex, "Failed to sign object {ObjectName} in bucket {BucketName}.", normalizedObjectName, _bucketName);
             return normalizedObjectName;
         }
+    }
+
+    public string? ToObjectName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var trimmed = value.Trim();
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute)
+            && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
+            ? ExtractObjectName(absolute) ?? trimmed
+            : trimmed;
+    }
+
+    private string? ExtractObjectName(Uri url)
+    {
+        if (string.IsNullOrWhiteSpace(_bucketName)) return null;
+
+        var path = Uri.UnescapeDataString(url.AbsolutePath).TrimStart('/');
+        if (url.Host.Equals("storage.googleapis.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var prefix = _bucketName + "/";
+            return path.StartsWith(prefix, StringComparison.Ordinal) && path.Length > prefix.Length ? path[prefix.Length..] : null;
+        }
+
+        return url.Host.Equals($"{_bucketName}.storage.googleapis.com", StringComparison.OrdinalIgnoreCase) && path.Length > 0
+            ? path
+            : null;
     }
 
     private static string? GetSetting(IConfiguration configuration, string key)

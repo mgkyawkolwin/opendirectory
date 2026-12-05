@@ -1,0 +1,130 @@
+@page "/verifications"
+@inject IUsersApi Api
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Verification requests · Open Business Directory</PageTitle>
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+    <PageHeading Title="Verification requests" Subtitle="Account verification requests submitted from the mobile app" />
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" Variant="Variant.Outlined">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="d-flex flex-wrap align-center obd-table-toolbar" style="width:100%;gap:12px">
+        <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search by name, user name or email" Immediate="true" DebounceInterval="400"
+                      OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+        <div style="width:170px"><MudSelect T="string" Value="_status" ValueChanged="OnStatusChanged" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelectItem Value="@(nameof(VerificationStatus.Pending))">Pending</MudSelectItem>
+            <MudSelectItem Value="@(nameof(VerificationStatus.Verified))">Verified</MudSelectItem>
+            <MudSelectItem Value="@(nameof(VerificationStatus.Rejected))">Rejected</MudSelectItem>
+        </MudSelect></div>
+        <MudSpacer />
+        <MudTooltip Text="Reload"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" aria-label="Reload" /></MudTooltip>
+    </div>
+</MudPaper>
+
+<MudTable T="AdminUserDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+          RowClass="obd-clickable" OnRowClick="args => ReviewAsync(args.Item!)">
+    <HeaderContent>
+        <MudTh>User</MudTh>
+        <MudTh>Contact</MudTh>
+        <MudTh>Location</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Updated</MudTh>
+        <MudTh Style="text-align:right">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="u">
+        <MudTd DataLabel="User">
+            <div class="d-flex align-center gap-3">
+                <MudAvatar Size="Size.Small" Color="Color.Primary">@JwtParser.Initials(u.DisplayName)</MudAvatar>
+                <div>
+                    <div>@u.DisplayName</div>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">@(string.IsNullOrEmpty(u.Username) ? "—" : "@" + u.Username)</MudText>
+                </div>
+            </div>
+        </MudTd>
+        <MudTd DataLabel="Contact">
+            <div>@(string.IsNullOrEmpty(u.Phone) ? "no phone" : u.Phone)</div>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">@(string.IsNullOrEmpty(u.Email) ? "no email" : u.Email)</MudText>
+        </MudTd>
+        <MudTd DataLabel="Location">@Location(u)</MudTd>
+        <MudTd DataLabel="Status"><StatusChip Status="@u.VerificationStatus" /></MudTd>
+        <MudTd DataLabel="Updated">@Format.Relative(u.UpdatedAt ?? u.CreatedAt)</MudTd>
+        <MudTd DataLabel="Actions" Style="text-align:right; white-space:nowrap">
+            <div @onclick:stopPropagation="true" style="display:inline-block">
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.VerifiedUser"
+                           OnClick="() => ReviewAsync(u)">Review</MudButton>
+            </div>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="pa-6 mud-text-secondary">No verification requests match the current filters.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText Class="pa-6 mud-text-secondary">Loading…</MudText>
+    </LoadingContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 10, 20, 50, 100 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<AdminUserDto> _table = default!;
+    private string _search = string.Empty;
+    private string _status = nameof(VerificationStatus.Pending);
+    private string? _error;
+
+    private async Task<TableData<AdminUserDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        try
+        {
+            _error = null;
+            var status = Enum.TryParse<VerificationStatus>(_status, out var parsed) ? parsed : VerificationStatus.Pending;
+            var result = await Api.ListVerificationsAsync(_search, status, state.Page + 1, state.PageSize, ct);
+            return new TableData<AdminUserDto> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (OperationCanceledException)
+        {
+            return new TableData<AdminUserDto> { Items = [], TotalItems = 0 };
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+            return new TableData<AdminUserDto> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private Task ReloadAsync() => _table.ReloadServerData();
+
+    private Task OnStatusChanged(string value)
+    {
+        _status = value;
+        return ReloadAsync();
+    }
+
+    private static string Location(AdminUserDto user)
+    {
+        var parts = new[] { user.City, user.State, user.CountryCode }.Where(p => !string.IsNullOrWhiteSpace(p));
+        var text = string.Join(", ", parts);
+        return text.Length == 0 ? "—" : text;
+    }
+
+    private async Task ReviewAsync(AdminUserDto user)
+    {
+        var dialog = await Dialogs.ShowAsync<VerificationReviewDialog>("Review verification",
+            new DialogParameters<VerificationReviewDialog> { { x => x.UserId, user.Id } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Verification updated. The user was notified.", Severity.Success);
+            await ReloadAsync();
+        }
+    }
+}

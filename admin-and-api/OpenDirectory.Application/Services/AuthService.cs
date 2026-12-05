@@ -19,6 +19,7 @@ public sealed class AuthService(
     ITokenService tokenService,
     IEnumerable<ISocialTokenValidator> socialValidators,
     IClock clock,
+    IObjectStorageUrlSigner urlSigner,
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator,
     IValidator<SocialLoginRequest> socialValidator,
@@ -27,17 +28,29 @@ public sealed class AuthService(
 {
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
+        request = request with { AvatarUrl = urlSigner.ToObjectName(request.AvatarUrl) };
         await registerValidator.ValidateAndThrowAsync(request, ct);
 
-        var email = NormalizeEmail(request.Email);
-        if (await users.GetByEmailAsync(email, ct) is not null)
+        var username = NormalizeUsername(request.Username);
+        if (await users.GetByUsernameAsync(username, ct) is not null)
+            throw new ConflictException(ErrorCodes.UsernameTaken, "This user name is already taken.");
+
+        var email = request.Email.NullIfBlank() is { } given ? NormalizeEmail(given) : string.Empty;
+        if (email.Length > 0 && await users.GetByEmailAsync(email, ct) is not null)
             throw new ConflictException(ErrorCodes.EmailTaken, "An account with this email already exists.");
 
         var user = new User
         {
+            Username = username,
             Email = email,
             PasswordHash = passwordHasher.Hash(request.Password),
             DisplayName = request.DisplayName.Trim(),
+            Phone = request.Phone.NullIfBlank(),
+            Address = request.Address.NullIfBlank(),
+            State = request.State.NullIfBlank(),
+            City = request.City.NullIfBlank(),
+            CountryCode = request.CountryCode.NormalizeCountryCode(),
+            AvatarUrl = request.AvatarUrl,
             PreferredLanguage = request.PreferredLanguage ?? "en",
             LastLoginAt = clock.UtcNow
         };
@@ -52,14 +65,18 @@ public sealed class AuthService(
     {
         await loginValidator.ValidateAndThrowAsync(request, ct);
 
-        var user = await users.GetByEmailAsync(NormalizeEmail(request.Email), ct);
+        var identifier = (request.Username.NullIfBlank() ?? request.Email).Trim().ToLowerInvariant();
+        var user = identifier.Contains('@')
+            ? await users.GetByEmailAsync(identifier, ct)
+            : await users.GetByUsernameAsync(identifier, ct);
         if (user?.PasswordHash is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
         {
             logger.LogWarning("Failed login attempt");
-            throw new UnauthorizedAppException(ErrorCodes.InvalidCredentials, "Invalid email or password.");
+            throw new UnauthorizedAppException(ErrorCodes.InvalidCredentials, "Invalid user name or password.");
         }
 
         EnsureActive(user);
+        await EnsureUsernameAsync(user, ct);
         user.LastLoginAt = clock.UtcNow;
         var response = await IssueAsync(user, request.DeviceId, ct);
         logger.LogInformation("User logged in {UserId}", user.Id);
@@ -101,6 +118,7 @@ public sealed class AuthService(
         }
 
         EnsureActive(user);
+        await EnsureUsernameAsync(user, ct);
         user.LastLoginAt = clock.UtcNow;
         var response = await IssueAsync(user, request.DeviceId, ct);
         logger.LogInformation("User signed in with {Provider} {UserId}", provider, user.Id);
@@ -158,7 +176,7 @@ public sealed class AuthService(
             DeviceId = deviceId?.Truncate(100)
         });
         await unitOfWork.SaveChangesAsync(ct);
-        return new AuthResponse(access.Value, refresh.Value, access.ExpiresAt, user.ToDto());
+        return new AuthResponse(access.Value, refresh.Value, access.ExpiresAt, user.ToDto(urlSigner));
     }
 
     private static void EnsureActive(User user)
@@ -168,6 +186,24 @@ public sealed class AuthService(
     }
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    private static string NormalizeUsername(string username) => username.Trim().ToLowerInvariant();
+
+    /// <summary>Accounts created before user names existed (and social sign-ups) get one derived from their email.</summary>
+    private async Task EnsureUsernameAsync(User user, CancellationToken ct)
+    {
+        if (!string.IsNullOrEmpty(user.Username)) return;
+
+        var local = user.Email.Split('@')[0].ToLowerInvariant();
+        var baseName = new string(local.Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-').ToArray());
+        if (baseName.Length < 3) baseName = "user" + baseName;
+        baseName = baseName.Truncate(24);
+
+        var candidate = baseName;
+        for (var n = 2; await users.GetByUsernameAsync(candidate, ct) is not null; n++)
+            candidate = $"{baseName}{n}";
+        user.Username = candidate;
+    }
 }
 
 internal static class StringExtensions

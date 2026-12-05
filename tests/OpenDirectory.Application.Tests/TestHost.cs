@@ -57,6 +57,7 @@ public sealed class TestHost : IDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IConfiguration>(config);
         services.AddApplication();
         services.AddInfrastructure(config);
         services.AddPersistenceCore(config);

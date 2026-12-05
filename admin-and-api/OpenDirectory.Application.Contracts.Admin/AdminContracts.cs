@@ -13,13 +13,41 @@ public sealed record AdminUserDto(
     bool IsActive,
     DateTime CreatedAt,
     DateTime? LastLoginAt,
-    int RowVersion);
+    int RowVersion,
+    string? Username = null,
+    string? Phone = null,
+    string? Address = null,
+    string VerificationStatus = "Unverified",
+    string? VerificationNote = null,
+    string? IdFrontImageUrl = null,
+    string? IdBackImageUrl = null,
+    string? State = null,
+    string? City = null,
+    string? CountryCode = null,
+    DateTime? UpdatedAt = null);
+
+public sealed record AdminReviewVerificationRequest
+{
+    /// <summary>Verified or Rejected.</summary>
+    public VerificationStatus Status { get; init; }
+    public string? Note { get; init; }
+    public int RowVersion { get; init; }
+}
+
+public sealed record AdminReviewClaimRequest
+{
+    /// <summary>Approved or Rejected.</summary>
+    public ClaimStatus Status { get; init; }
+    public string? ReviewNote { get; init; }
+    public int RowVersion { get; init; }
+}
 
 public sealed record AdminUserQuery
 {
     public string? Search { get; init; }
     public bool? IsActive { get; init; }
     public UserRole? Role { get; init; }
+    public VerificationStatus? Verification { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
@@ -51,6 +79,7 @@ public sealed record AdminBusinessListRequest
 
 public sealed record AdminCreateUserRequest
 {
+    public string Username { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
     public string DisplayName { get; init; } = string.Empty;

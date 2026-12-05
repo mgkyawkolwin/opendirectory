@@ -1,3 +1,4 @@
+using OpenDirectory.Application.Abstractions;
 using OpenDirectory.Domain.Entities;
 using OpenDirectory.Application.Contracts.Api;
 using OpenDirectory.Application.Contracts.Admin;
@@ -6,12 +7,20 @@ namespace OpenDirectory.Application.Common;
 
 internal static class Mappers
 {
-    public static UserDto ToDto(this User u) =>
-        new(u.Id, u.Email, u.DisplayName, u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage, u.IsActive, u.RowVersion);
+    public static UserDto ToDto(this User u, IObjectStorageUrlSigner? signer = null) =>
+        new(u.Id, u.Email, u.DisplayName, signer?.SignReadUrl(u.AvatarUrl) ?? u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage,
+            u.IsActive, u.RowVersion, u.Username, u.Phone, u.Address, u.VerificationStatus.ToString(), u.VerificationNote, u.State, u.City, u.CountryCode);
 
-    public static AdminUserDto ToAdminDto(this User u) =>
-        new(u.Id, u.Email, u.DisplayName, u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage, u.IsActive,
-            u.CreatedAt, u.LastLoginAt, u.RowVersion);
+    public static AdminUserDto ToAdminDto(this User u, IObjectStorageUrlSigner? signer = null) =>
+        new(u.Id, u.Email, u.DisplayName, signer?.SignReadUrl(u.AvatarUrl) ?? u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage, u.IsActive,
+            u.CreatedAt, u.LastLoginAt, u.RowVersion, u.Username, u.Phone, u.Address, u.VerificationStatus.ToString(), u.VerificationNote,
+            signer?.SignReadUrl(u.IdFrontImageUrl) ?? u.IdFrontImageUrl, signer?.SignReadUrl(u.IdBackImageUrl) ?? u.IdBackImageUrl,
+            u.State, u.City, u.CountryCode, u.UpdatedAt);
+
+    public static NotificationDto ToDto(this Notification n) =>
+        new(n.Id, n.Type.ToString(), n.Title, n.Message, n.Reason, n.IsRead, n.CreatedAt);
+
+    public static string? NormalizeCountryCode(this string? value) => value.NullIfBlank()?.ToUpperInvariant();
 
     public static string? NullIfBlank(this string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

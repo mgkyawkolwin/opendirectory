@@ -36,6 +36,9 @@ public interface ITokenService
 public interface IObjectStorageUrlSigner
 {
     string? SignReadUrl(string? objectName);
+
+    /// <summary>Turns a (possibly signed) URL of our bucket back into its object name; anything else is returned trimmed.</summary>
+    string? ToObjectName(string? value);
 }
 
 public sealed record UploadedBusinessMedia(string ObjectName, string SignedUrl);

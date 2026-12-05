@@ -7,8 +7,11 @@
             <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
         }
         <MudForm @ref="_form" Spacing="2">
-            <MudTextField @bind-Value="_email" Label="Email" InputType="InputType.Email" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Email is required" Disabled="@IsEdit" Validation="@((Func<string, string?>)ValidateEmail)" />
+            <MudTextField @bind-Value="_username" Label="User name" Variant="Variant.Outlined" MaxLength="30"
+                          Required="@(!IsEdit)" RequiredError="User name is required" Disabled="@IsEdit"
+                          Validation="@((Func<string, string?>)ValidateUsername)" autocomplete="off" />
+            <MudTextField @bind-Value="_email" Label="Email (optional)" InputType="InputType.Email" Variant="Variant.Outlined"
+                          Disabled="@IsEdit" Validation="@((Func<string, string?>)ValidateEmail)" />
             <MudTextField @bind-Value="_displayName" Label="Display name" Variant="Variant.Outlined" MaxLength="100"
                           Required="true" RequiredError="Display name is required" />
             <MudSelect T="UserRole" @bind-Value="_role" Label="Role" Variant="Variant.Outlined" Disabled="IsSelf"
@@ -44,6 +47,7 @@
 
 @code {
     private MudForm _form = default!;
+    private string _username = string.Empty;
     private string _email = string.Empty;
     private string _displayName = string.Empty;
     private string _password = string.Empty;
@@ -65,14 +69,22 @@
     protected override void OnInitialized()
     {
         if (User is null) return;
+        _username = User.Username ?? string.Empty;
         _email = User.Email;
         _displayName = User.DisplayName;
         _role = Enum.Parse<UserRole>(User.Role);
         _isActive = User.IsActive;
     }
 
-    private static string? ValidateEmail(string value) =>
-        string.IsNullOrWhiteSpace(value) || !value.Contains('@') || value.Trim().EndsWith('@') ? "Enter a valid email address" : null;
+    private static string? ValidateEmail(string? value) =>
+        string.IsNullOrWhiteSpace(value) || (value.Contains('@') && !value.Trim().EndsWith('@') && !value.Trim().StartsWith('@'))
+            ? null
+            : "Enter a valid email address";
+
+    private static string? ValidateUsername(string? value) =>
+        string.IsNullOrEmpty(value) || value.Length is >= 3 and <= 30 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+            ? null
+            : "3-30 characters: letters, digits, '.', '_' or '-'";
 
     private static string? ValidatePassword(string value) =>
         value is { Length: >= 8 } && value.Any(char.IsLetter) && value.Any(char.IsDigit)
@@ -91,6 +103,7 @@
             var saved = User is null
                 ? await Api.CreateAsync(new AdminCreateUserRequest
                 {
+                    Username = _username.Trim(),
                     Email = _email.Trim(),
                     DisplayName = _displayName.Trim(),
                     Password = _password,
@@ -111,6 +124,7 @@
             _error = ex.Code switch
             {
                 "EMAIL_TAKEN" => "An account with this email already exists.",
+                "USERNAME_TAKEN" => "This user name is already taken.",
                 "CONCURRENCY_CONFLICT" => "This user was changed by someone else. Close the dialog and reopen it to see the latest data.",
                 _ => ex.Display
             };

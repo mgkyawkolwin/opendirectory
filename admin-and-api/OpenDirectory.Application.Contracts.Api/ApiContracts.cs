@@ -4,15 +4,25 @@ namespace OpenDirectory.Application.Contracts.Api;
 
 public sealed record RegisterRequest
 {
-    public string Email { get; init; } = string.Empty;
+    public string Username { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
     public string DisplayName { get; init; } = string.Empty;
+    public string? Email { get; init; }
+    public string? Phone { get; init; }
+    public string? Address { get; init; }
+    public string? State { get; init; }
+    public string? City { get; init; }
+    public string? CountryCode { get; init; }
+    public string? AvatarUrl { get; init; }
     public string? PreferredLanguage { get; init; }
     public string? DeviceId { get; init; }
 }
 
 public sealed record LoginRequest
 {
+    /// <summary>User name (or, for older accounts, the email address).</summary>
+    public string? Username { get; init; }
+    /// <summary>Legacy alias of <see cref="Username"/>; the sign-in name may also be an email address.</summary>
     public string Email { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
     public string? DeviceId { get; init; }
@@ -48,14 +58,37 @@ public sealed record UserDto(
     string Role,
     string PreferredLanguage,
     bool IsActive,
-    int RowVersion);
+    int RowVersion,
+    string? Username = null,
+    string? Phone = null,
+    string? Address = null,
+    string VerificationStatus = "Unverified",
+    string? VerificationNote = null,
+    string? State = null,
+    string? City = null,
+    string? CountryCode = null);
 
 public sealed record UpdateProfileRequest
 {
     public string DisplayName { get; init; } = string.Empty;
     public string? AvatarUrl { get; init; }
+    public string? Email { get; init; }
+    public string? Phone { get; init; }
+    public string? Address { get; init; }
+    public string? State { get; init; }
+    public string? City { get; init; }
+    public string? CountryCode { get; init; }
     public string PreferredLanguage { get; init; } = "en";
     public int RowVersion { get; init; }
+}
+
+/// <summary>Asks for the account to be verified: ID photos plus at least one way to reach the user.</summary>
+public sealed record SubmitVerificationRequest
+{
+    public string IdFrontImageUrl { get; init; } = string.Empty;
+    public string IdBackImageUrl { get; init; } = string.Empty;
+    public string? Phone { get; init; }
+    public string? Email { get; init; }
 }
 
 public sealed record CategoryDto(string Id, string NameEn, string NameMy, string? Icon);
@@ -194,9 +227,55 @@ public enum BusinessMediaKind
 {
     Banner,
     Logo,
-    Gallery
+    Gallery,
+    Avatar,
+    IdDocument,
+    ClaimDocument
 }
 
 public sealed record BusinessMediaUploadResponse(string ObjectName, string SignedUrl);
+
+public sealed record NotificationDto(
+    string Id,
+    string Type,
+    string Title,
+    string Message,
+    string? Reason,
+    bool IsRead,
+    DateTime CreatedAt);
+
+public sealed record UnreadCountDto(int Count);
+
+public sealed record ClaimDto(
+    string Id,
+    string BusinessId,
+    string BusinessName,
+    string? BusinessLogoImageUrl,
+    string UserId,
+    string UserDisplayName,
+    string UserEmail,
+    string Status,
+    string? Notes,
+    List<string> DocumentUrls,
+    string? ReviewNote,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    DateTime? ReviewedAt,
+    int RowVersion);
+
+public sealed record UpdateClaimRequest
+{
+    public string? Notes { get; init; }
+    public List<string>? DocumentUrls { get; init; }
+    public int RowVersion { get; init; }
+}
+
+public sealed record ClaimListRequest
+{
+    public string? Search { get; init; }
+    public ClaimStatus? Status { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
 
 public sealed record MapLinkPreviewResponse(string? ImageUrl);

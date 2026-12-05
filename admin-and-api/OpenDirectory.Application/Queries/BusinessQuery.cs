@@ -19,3 +19,13 @@ public sealed record BusinessQuery
     public string? FavoriteOfUserId { get; init; }
     public string? ViewerUserId { get; init; }
 }
+
+/// <summary>Fully resolved claim listing query handed to the repository.</summary>
+public sealed record ClaimQuery
+{
+    public string? Search { get; init; }
+    public ClaimStatus? Status { get; init; }
+    public string? UserId { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}

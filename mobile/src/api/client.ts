@@ -17,6 +17,8 @@ export interface RequestOptions {
   /** Skip the Authorization header and the 401 refresh logic (used by the auth endpoints). */
   anonymous?: boolean;
   signal?: AbortSignal;
+  /** Overrides the default request timeout (uploads need longer). */
+  timeoutMs?: number;
 }
 
 const DEVICE_KEY = 'obd.deviceId';
@@ -52,7 +54,7 @@ export function buildUrl(path: string, query?: Query): string {
 
 async function rawFetch(path: string, options: RequestOptions, token: string | null): Promise<Response> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? config.requestTimeoutMs);
   options.signal?.addEventListener('abort', () => controller.abort());
 
   const headers: Record<string, string> = {
@@ -62,14 +64,16 @@ async function rawFetch(path: string, options: RequestOptions, token: string | n
     'X-Platform': Platform.OS,
   };
   if (options.screen) headers['X-Screen-Name'] = options.screen;
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData bodies set their own multipart Content-Type (with boundary).
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (token && !options.anonymous) headers.Authorization = `Bearer ${token}`;
 
   try {
     return await fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: controller.signal,
     });
   } catch (e) {

@@ -19,3 +19,24 @@ public enum ExternalProvider
     Google,
     Facebook
 }
+
+public enum VerificationStatus
+{
+    Unverified,
+    Pending,
+    Verified,
+    Rejected
+}
+
+public enum NotificationType
+{
+    VerificationApproved,
+    VerificationRejected
+}
+
+public enum ClaimStatus
+{
+    Pending,
+    Approved,
+    Rejected
+}

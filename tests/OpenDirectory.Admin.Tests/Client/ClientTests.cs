@@ -358,6 +358,7 @@ public class GatewayClientTests
 
         var result = await new UsersApi(client).CreateAsync(new AdminCreateUserRequest
         {
+            Username = "ab_user",
             Email = "a@b.com",
             Password = "Passw0rd!",
             DisplayName = "A",

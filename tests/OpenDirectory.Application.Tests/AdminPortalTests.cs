@@ -80,6 +80,7 @@ public class AdminPortalTests : IDisposable
 
         var created = await Run(admin, sp => sp.GetRequiredService<IAdminService>().CreateUserAsync(new AdminCreateUserRequest
         {
+            Username = "NewPerson",
             Email = "New@X.com",
             Password = "Passw0rd!",
             DisplayName = "New Person",
@@ -90,7 +91,7 @@ public class AdminPortalTests : IDisposable
         Assert.Equal("Admin", created.Role);
 
         var dup = await Assert.ThrowsAsync<ConflictException>(() => Run(admin, sp => sp.GetRequiredService<IAdminService>()
-            .CreateUserAsync(new AdminCreateUserRequest { Email = "new@x.com", Password = "Passw0rd!", DisplayName = "Again" }, default)));
+            .CreateUserAsync(new AdminCreateUserRequest { Username = "another", Email = "new@x.com", Password = "Passw0rd!", DisplayName = "Again" }, default)));
         Assert.Equal(ErrorCodes.EmailTaken, dup.Code);
     }
 

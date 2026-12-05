@@ -13,4 +13,7 @@ export const config = {
   googleClientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? '',
   facebookAppId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ?? '',
   appScheme: 'obd',
+  /** Support contact shown on the claim screen. Leave empty to hide the matching button. */
+  supportPhone: process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? '',
+  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? '',
 };

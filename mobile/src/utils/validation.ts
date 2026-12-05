@@ -1,6 +1,8 @@
 /** Small, dependency-free validators shared by the forms (mirror the API-side rules). */
 export const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
+export const isUsername = (value: string): boolean => /^[A-Za-z0-9._-]{3,30}$/.test(value.trim());
+
 export const isStrongPassword = (value: string): boolean =>
   value.length >= 8 && value.length <= 100 && /[A-Za-z]/.test(value) && /[0-9]/.test(value);
 

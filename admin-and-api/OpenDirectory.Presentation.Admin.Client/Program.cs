@@ -31,6 +31,7 @@ builder.Services.AddScoped<GatewayClient>();
 builder.Services.AddScoped<IDashboardApi, DashboardApi>();
 builder.Services.AddScoped<IUsersApi, UsersApi>();
 builder.Services.AddScoped<IBusinessesApi, BusinessesApi>();
+builder.Services.AddScoped<IClaimsApi, ClaimsApi>();
 builder.Services.AddScoped<ICatalogApi, CatalogApi>();
 builder.Services.AddScoped<IActivityApi, ActivityApi>();
 

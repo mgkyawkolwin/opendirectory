@@ -198,26 +198,36 @@ body {
 
 /* ---- gallery ---------------------------------------------------------------------------------- */
 .obd-gallery-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
 }
 
 .obd-gallery-item {
     position: relative;
-    width: 140px;
 }
 
 .obd-gallery-card {
-    width: 140px;
-    height: 88px;
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: 12px;
     overflow: hidden;
-    background: var(--mud-palette-surface);
+    background: var(--mud-palette-background-grey);
     padding: 0;
     cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.obd-gallery-card:hover,
+.obd-gallery-card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--mud-palette-primary);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .18);
+    outline: none;
 }
 
 .obd-gallery-thumb {
@@ -225,6 +235,11 @@ body {
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: transform .25s ease;
+}
+
+.obd-gallery-card:hover .obd-gallery-thumb {
+    transform: scale(1.05);
 }
 
 .obd-gallery-delete {
@@ -235,60 +250,144 @@ body {
 }
 
 .obd-gallery-dialog .mud-dialog-content {
-    padding-top: 20px;
+    position: relative;
+    padding: 48px 16px 16px;
+    overflow-y: hidden;
+}
+
+.obd-gallery-close.mud-icon-button {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
 }
 
 .obd-gallery-stage {
     position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 62vh;
+    margin: 0 auto;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #111;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .25);
 }
 
 .obd-gallery-main-image {
     width: 100%;
-    max-height: 70vh;
+    height: 100%;
     object-fit: contain;
-    border-radius: 12px;
-    background: var(--mud-palette-background-grey);
+    display: block;
 }
 
-.obd-gallery-nav {
+.obd-gallery-counter {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    font-size: .8rem;
+    letter-spacing: .03em;
+    backdrop-filter: blur(4px);
+}
+
+.obd-gallery-nav.mud-icon-button {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    background: rgba(255, 255, 255, .85);
+    color: #222;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    transition: background .15s ease, transform .15s ease;
+}
+
+.obd-gallery-nav.mud-icon-button:hover:not(:disabled) {
+    background: #fff;
+    transform: translateY(-50%) scale(1.08);
 }
 
 .obd-gallery-nav-left {
-    left: 10px;
+    left: 12px;
 }
 
 .obd-gallery-nav-right {
-    right: 10px;
+    right: 12px;
 }
 
 .obd-gallery-thumbnails {
-    margin-top: 12px;
+    margin-top: 14px;
     display: flex;
-    gap: 8px;
+    justify-content: center;
+    gap: 10px;
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding: 4px 2px 8px;
 }
 
 .obd-gallery-thumb-button {
+    flex: 0 0 auto;
+    width: 96px;
+    aspect-ratio: 16 / 10;
     border: 2px solid transparent;
     border-radius: 10px;
     padding: 0;
     cursor: pointer;
-    background: transparent;
-    flex: 0 0 auto;
+    overflow: hidden;
+    background: var(--mud-palette-background-grey);
+    opacity: .6;
+    transition: opacity .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.obd-gallery-thumb-button:hover {
+    opacity: 1;
 }
 
 .obd-gallery-thumb-button.is-active {
+    opacity: 1;
     border-color: var(--mud-palette-primary);
+    transform: translateY(-2px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .25);
 }
 
 .obd-gallery-thumb-image {
-    width: 84px;
-    height: 52px;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     display: block;
+}
+
+/* ---- review dialogs (ID / claim documents) ------------------------------------------------------ */
+.obd-id-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.obd-id-grid img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: #111;
+    border-radius: 8px;
+    display: block;
+}
+
+.obd-doc-link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.obd-doc-pdf {
+    aspect-ratio: 4 / 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--mud-palette-lines-default);
     border-radius: 8px;
 }

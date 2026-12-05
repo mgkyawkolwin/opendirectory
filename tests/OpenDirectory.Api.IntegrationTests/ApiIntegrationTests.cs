@@ -25,6 +25,7 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
         {
+            username = "u" + Guid.NewGuid().ToString("N")[..12],
             email = email ?? $"{Unique("u")}@test.com",
             password = "Passw0rd!",
             displayName = "Tester"

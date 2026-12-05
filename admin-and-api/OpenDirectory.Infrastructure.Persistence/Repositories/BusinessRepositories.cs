@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MongoDB.Bson;
 using OpenDirectory.Application.Abstractions;
 using OpenDirectory.Domain.Entities;
+using OpenDirectory.Domain.Enums;
 using OpenDirectory.Application.Contracts.Api;
 using OpenDirectory.Application.Queries;
 
@@ -182,7 +183,73 @@ internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigne
 
 }
 
-internal sealed class EngagementRepository(AppDbContext db) : IEngagementRepository
+internal sealed class ClaimRepository(AppDbContext db, IObjectStorageUrlSigner signer) : IClaimRepository
+{
+    public Task<BusinessClaim?> GetByIdAsync(string id, CancellationToken ct) =>
+        !IsValidId(id) ? Task.FromResult<BusinessClaim?>(null) : db.BusinessClaims.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<BusinessClaim?> FindPendingAsync(string businessId, string userId, CancellationToken ct) =>
+        !IsValidId(businessId) || !IsValidId(userId)
+            ? Task.FromResult<BusinessClaim?>(null)
+            : db.BusinessClaims.FirstOrDefaultAsync(
+                c => c.BusinessId == businessId && c.UserId == userId && c.Status == ClaimStatus.Pending, ct);
+
+    public async Task<IReadOnlyList<BusinessClaim>> GetPendingForBusinessAsync(string businessId, CancellationToken ct) =>
+        !IsValidId(businessId)
+            ? []
+            : await db.BusinessClaims.Where(c => c.BusinessId == businessId && c.Status == ClaimStatus.Pending).ToListAsync(ct);
+
+    public void Add(BusinessClaim claim) => db.BusinessClaims.Add(claim);
+
+    public async Task<ClaimDto?> GetDtoAsync(string id, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return null;
+        var rows = await Project(db.BusinessClaims.AsNoTracking().Where(c => c.Id == id)).ToListAsync(ct);
+        return rows.Count == 0 ? null : ToDto(rows[0]);
+    }
+
+    public async Task<PagedResult<ClaimDto>> SearchAsync(ClaimQuery q, CancellationToken ct)
+    {
+        var query = db.BusinessClaims.AsNoTracking().AsQueryable();
+        if (q.Status.HasValue) query = query.Where(c => c.Status == q.Status.Value);
+        if (!string.IsNullOrEmpty(q.UserId))
+        {
+            if (!IsValidId(q.UserId)) return new PagedResult<ClaimDto>([], q.Page, q.PageSize, 0);
+            query = query.Where(c => c.UserId == q.UserId);
+        }
+        if (!string.IsNullOrEmpty(q.Search))
+        {
+            var search = q.Search.ToLowerInvariant();
+            query = query.Where(c => c.Business!.Name.ToLower().Contains(search) || c.User!.DisplayName.ToLower().Contains(search));
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await Project(query.OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id)
+                .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize))
+            .ToListAsync(ct);
+        return new PagedResult<ClaimDto>(rows.Select(ToDto).ToList(), q.Page, q.PageSize, total);
+    }
+
+    private sealed record ClaimRow(
+        string Id, string BusinessId, string BusinessName, string? BusinessLogo, string UserId, string UserDisplayName,
+        string UserEmail, string Status, string? Notes, List<string> DocumentUrls, string? ReviewNote,
+        DateTime CreatedAt, DateTime UpdatedAt, DateTime? ReviewedAt, int RowVersion);
+
+    private static IQueryable<ClaimRow> Project(IQueryable<BusinessClaim> claims) =>
+        claims.Select(c => new ClaimRow(
+            c.Id, c.BusinessId, c.Business!.Name, c.Business.LogoImageUrl, c.UserId, c.User!.DisplayName, c.User.Email,
+            c.Status.ToString(), c.Notes, c.DocumentUrls, c.ReviewNote, c.CreatedAt, c.UpdatedAt, c.ReviewedAt, c.RowVersion));
+
+    private ClaimDto ToDto(ClaimRow r) =>
+        new(r.Id, r.BusinessId, r.BusinessName, signer.SignReadUrl(r.BusinessLogo), r.UserId, r.UserDisplayName, r.UserEmail,
+            r.Status, r.Notes,
+            r.DocumentUrls.Select(signer.SignReadUrl).Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u!).ToList(),
+            r.ReviewNote, r.CreatedAt, r.UpdatedAt, r.ReviewedAt, r.RowVersion);
+
+    private static bool IsValidId(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);
+}
+
+internal sealed class EngagementRepository(AppDbContext db, IObjectStorageUrlSigner signer) : IEngagementRepository
 {
     public Task<BusinessLike?> FindLikeAsync(string businessId, string userId, CancellationToken ct)
     {
@@ -277,6 +344,7 @@ internal sealed class EngagementRepository(AppDbContext db) : IEngagementReposit
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(r => new RatingDto(r.Id, r.UserId, r.User!.DisplayName, r.User.AvatarUrl, r.Rating, r.Comment, r.CreatedAt, r.UpdatedAt))
             .ToListAsync(ct);
+        items = items.Select(r => r with { UserAvatarUrl = signer.SignReadUrl(r.UserAvatarUrl) }).ToList();
         return new PagedResult<RatingDto>(items, page, pageSize, total);
     }
 

@@ -8,6 +8,12 @@ public static class ErrorCodes
     public const string InternalError = "INTERNAL_ERROR";
 
     public const string EmailTaken = "EMAIL_TAKEN";
+    public const string UsernameTaken = "USERNAME_TAKEN";
+    public const string VerificationNotAllowed = "VERIFICATION_NOT_ALLOWED";
+    public const string ClaimNotFound = "CLAIM_NOT_FOUND";
+    public const string ClaimNotEditable = "CLAIM_NOT_EDITABLE";
+    public const string NotificationNotFound = "NOTIFICATION_NOT_FOUND";
+    public const string AlreadyOwner = "ALREADY_OWNER";
     public const string InvalidCredentials = "INVALID_CREDENTIALS";
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
     public const string UserDisabled = "USER_DISABLED";

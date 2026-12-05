@@ -8,7 +8,7 @@ using OpenDirectory.Application.Contracts.Admin;
 
 namespace OpenDirectory.Infrastructure.Persistence.Repositories;
 
-internal sealed class UserRepository(AppDbContext db) : IUserRepository
+internal sealed class UserRepository(AppDbContext db, IObjectStorageUrlSigner signer) : IUserRepository
 {
     public Task<User?> GetByIdAsync(string id, CancellationToken ct)
     {
@@ -17,7 +17,10 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     }
 
     public Task<User?> GetByEmailAsync(string email, CancellationToken ct) =>
-        db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+        string.IsNullOrEmpty(email) ? Task.FromResult<User?>(null) : db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+
+    public Task<User?> GetByUsernameAsync(string username, CancellationToken ct) =>
+        db.Users.FirstOrDefaultAsync(u => u.Username == username, ct);
 
     public async Task<User?> GetByExternalLoginAsync(ExternalProvider provider, string providerKey, CancellationToken ct) =>
         await db.UserExternalLogins
@@ -35,17 +38,26 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
         if (!string.IsNullOrEmpty(q.Search))
         {
             var search = q.Search.ToLowerInvariant();
-            query = query.Where(u => u.Email.ToLower().Contains(search) || u.DisplayName.ToLower().Contains(search));
+            query = query.Where(u => u.Email.ToLower().Contains(search) || u.DisplayName.ToLower().Contains(search)
+                || (u.Username != null && u.Username.Contains(search)));
         }
         if (q.IsActive.HasValue) query = query.Where(u => u.IsActive == q.IsActive.Value);
         if (q.Role.HasValue) query = query.Where(u => u.Role == q.Role.Value);
+        if (q.Verification.HasValue) query = query.Where(u => u.VerificationStatus == q.Verification.Value);
 
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id)
+        // Verification requests are listed by when they were last touched (submitted / reviewed), newest first.
+        var ordered = q.Verification.HasValue
+            ? query.OrderByDescending(u => u.UpdatedAt).ThenBy(u => u.Id)
+            : query.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id);
+        var users = await ordered
             .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
-            .Select(u => new AdminUserDto(u.Id, u.Email, u.DisplayName, u.AvatarUrl, u.Role.ToString(), u.PreferredLanguage,
-                u.IsActive, u.CreatedAt, u.LastLoginAt, u.RowVersion))
             .ToListAsync(ct);
+        var items = users.Select(u => new AdminUserDto(u.Id, u.Email, u.DisplayName, signer.SignReadUrl(u.AvatarUrl), u.Role.ToString(),
+                u.PreferredLanguage, u.IsActive, u.CreatedAt, u.LastLoginAt, u.RowVersion, u.Username, u.Phone, u.Address,
+                u.VerificationStatus.ToString(), u.VerificationNote, signer.SignReadUrl(u.IdFrontImageUrl), signer.SignReadUrl(u.IdBackImageUrl),
+                u.State, u.City, u.CountryCode, u.UpdatedAt))
+            .ToList();
         return new PagedResult<AdminUserDto>(items, q.Page, q.PageSize, total);
     }
 }

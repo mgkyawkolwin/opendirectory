@@ -1,0 +1,136 @@
+@inject IClaimsApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" />
+        }
+        else if (_claim is null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
+        }
+        else
+        {
+            <div class="d-flex align-center justify-space-between mb-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1"><MudLink Href="@($"businesses/{_claim.BusinessId}")">@_claim.BusinessName</MudLink></MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">
+                        Claimed by @_claim.UserDisplayName@(string.IsNullOrEmpty(_claim.UserEmail) ? string.Empty : $" ({_claim.UserEmail})") · @Format.Stamp(_claim.CreatedAt)
+                    </MudText>
+                </div>
+                <StatusChip Status="@_claim.Status" />
+            </div>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+            }
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Notes from the claimant</MudText>
+            <MudText Class="mb-3" Style="white-space:pre-wrap">@(string.IsNullOrWhiteSpace(_claim.Notes) ? "—" : _claim.Notes)</MudText>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Registration documents</MudText>
+            @if (_claim.DocumentUrls.Count == 0)
+            {
+                <MudText Class="mb-3">No documents uploaded yet.</MudText>
+            }
+            else
+            {
+                <div class="obd-id-grid mb-3">
+                    @for (var i = 0; i < _claim.DocumentUrls.Count; i++)
+                    {
+                        var url = _claim.DocumentUrls[i];
+                        var number = i + 1;
+                        <a href="@url" target="_blank" rel="noopener" class="obd-doc-link">
+                            @if (IsPdf(url))
+                            {
+                                <div class="obd-doc-pdf"><MudIcon Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Large" /><span>Document @number (PDF)</span></div>
+                            }
+                            else
+                            {
+                                <img src="@url" alt="Document @number" />
+                            }
+                        </a>
+                    }
+                </div>
+            }
+
+            @if (_claim.Status == nameof(ClaimStatus.Pending))
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Approving makes @_claim.UserDisplayName the owner of this business. Other open claims on it are rejected.
+                </MudAlert>
+            }
+
+            <MudTextField @bind-Value="_note" Label="Review note (optional)" Variant="Variant.Outlined" Lines="2" MaxLength="2000"
+                          ReadOnly="@(_claim.Status != nameof(ClaimStatus.Pending))" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Close</MudButton>
+        @if (_claim is { Status: nameof(ClaimStatus.Pending) })
+        {
+            <MudButton Color="Color.Error" Variant="Variant.Outlined" OnClick="() => ReviewAsync(ClaimStatus.Rejected)" Disabled="_busy">Reject</MudButton>
+            <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="() => ReviewAsync(ClaimStatus.Approved)" Disabled="_busy">Approve</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private ClaimDto? _claim;
+    private string _note = string.Empty;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ClaimId { get; set; } = string.Empty;
+
+    // Signed document URLs are short-lived, so the claim is always loaded fresh when the dialog opens.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _claim = await Api.GetAsync(ClaimId);
+            _note = _claim.ReviewNote ?? string.Empty;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static bool IsPdf(string url) => url.Split('?')[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    private async Task ReviewAsync(ClaimStatus status)
+    {
+        if (_claim is null) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var saved = await Api.ReviewAsync(_claim.Id, new AdminReviewClaimRequest
+            {
+                Status = status,
+                ReviewNote = _note,
+                RowVersion = _claim.RowVersion
+            });
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.IsConflict ? "This claim was changed by someone else. Close the dialog and reopen it." : ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

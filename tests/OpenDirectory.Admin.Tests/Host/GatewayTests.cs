@@ -153,13 +153,15 @@ public class GatewayTests : IClassFixture<AdminHostFactory>
         var client = await AdminClientAsync();
         var email = $"{Unique("new")}@test.com";
 
+        var username = "u" + Guid.NewGuid().ToString("N")[..12];
+
         var create = await client.PostAsJsonAsync($"{Api}/users",
-            new { email, password = "Passw0rd!", displayName = "Created In Test", role = "User", preferredLanguage = "en" }, Json.Options);
+            new { username, email, password = "Passw0rd!", displayName = "Created In Test", role = "User", preferredLanguage = "en" }, Json.Options);
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         var created = (await create.ReadAsync<AdminUserDto>())!;
 
         var duplicate = await client.PostAsJsonAsync($"{Api}/users",
-            new { email, password = "Passw0rd!", displayName = "Dup", role = "User", preferredLanguage = "en" }, Json.Options);
+            new { username = username + "x", email, password = "Passw0rd!", displayName = "Dup", role = "User", preferredLanguage = "en" }, Json.Options);
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         Assert.Equal("EMAIL_TAKEN", await ErrorCodeAsync(duplicate));
 

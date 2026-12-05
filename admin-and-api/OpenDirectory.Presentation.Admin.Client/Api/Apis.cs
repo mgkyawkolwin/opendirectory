@@ -13,10 +13,19 @@ public interface IDashboardApi
 public interface IUsersApi
 {
     Task<PagedResult<AdminUserDto>> ListAsync(string? search, bool? isActive, UserRole? role, int page, int pageSize, CancellationToken ct = default);
+    Task<PagedResult<AdminUserDto>> ListVerificationsAsync(string? search, VerificationStatus status, int page, int pageSize, CancellationToken ct = default);
     Task<AdminUserDto> GetAsync(string id, CancellationToken ct = default);
     Task<AdminUserDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct = default);
     Task<AdminUserDto> UpdateAsync(string id, AdminUpdateUserRequest request, CancellationToken ct = default);
     Task ResetPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct = default);
+    Task<AdminUserDto> ReviewVerificationAsync(string id, AdminReviewVerificationRequest request, CancellationToken ct = default);
+}
+
+public interface IClaimsApi
+{
+    Task<PagedResult<ClaimDto>> ListAsync(string? search, ClaimStatus? status, int page, int pageSize, CancellationToken ct = default);
+    Task<ClaimDto> GetAsync(string id, CancellationToken ct = default);
+    Task<ClaimDto> ReviewAsync(string id, AdminReviewClaimRequest request, CancellationToken ct = default);
 }
 
 public interface IBusinessesApi
@@ -58,6 +67,10 @@ public sealed class UsersApi(GatewayClient client) : IUsersApi
     public Task<AdminUserDto> GetAsync(string id, CancellationToken ct = default) =>
         client.GetAsync<AdminUserDto>($"users/{id}", ct);
 
+    public Task<PagedResult<AdminUserDto>> ListVerificationsAsync(string? search, VerificationStatus status, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<AdminUserDto>>("users" + GatewayClient.Query(
+            ("search", search), ("verification", status), ("page", page), ("pageSize", pageSize)), ct);
+
     public Task<AdminUserDto> CreateAsync(AdminCreateUserRequest request, CancellationToken ct = default) =>
         client.PostAsync<AdminUserDto>("users", request, ct);
 
@@ -66,6 +79,22 @@ public sealed class UsersApi(GatewayClient client) : IUsersApi
 
     public Task ResetPasswordAsync(string id, AdminResetPasswordRequest request, CancellationToken ct = default) =>
         client.SendAsync(HttpMethod.Post, $"users/{id}/reset-password", request, ct);
+
+    public Task<AdminUserDto> ReviewVerificationAsync(string id, AdminReviewVerificationRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminUserDto>($"users/{id}/verification", request, ct);
+}
+
+public sealed class ClaimsApi(GatewayClient client) : IClaimsApi
+{
+    public Task<PagedResult<ClaimDto>> ListAsync(string? search, ClaimStatus? status, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<ClaimDto>>("claims" + GatewayClient.Query(
+            ("search", search), ("status", status), ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task<ClaimDto> GetAsync(string id, CancellationToken ct = default) =>
+        client.GetAsync<ClaimDto>($"claims/{id}", ct);
+
+    public Task<ClaimDto> ReviewAsync(string id, AdminReviewClaimRequest request, CancellationToken ct = default) =>
+        client.PutAsync<ClaimDto>($"claims/{id}/review", request, ct);
 }
 
 public sealed class BusinessesApi(GatewayClient client) : IBusinessesApi

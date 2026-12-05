@@ -1,5 +1,10 @@
 <MudDialog Class="obd-gallery-dialog">
     <DialogContent>
+        <MudIconButton Class="obd-gallery-close"
+                       Icon="@Icons.Material.Filled.Close"
+                       Size="Size.Small"
+                       aria-label="Close"
+                       OnClick="Close" />
         @if (Images.Count == 0)
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">No image to preview.</MudText>
@@ -7,19 +12,16 @@
         else
         {
             <div class="obd-gallery-stage">
-                <img class="obd-gallery-main-image" src="@CurrentImage" alt="Gallery image" />
+                <img class="obd-gallery-main-image" src="@CurrentImage" alt="Gallery image @(_index + 1)" />
                 <MudIconButton Class="obd-gallery-nav obd-gallery-nav-left"
                                Icon="@Icons.Material.Filled.ChevronLeft"
-                               Color="Color.Primary"
-                               Variant="Variant.Filled"
                                Disabled="Images.Count <= 1"
                                OnClick="ShowPrevious" />
                 <MudIconButton Class="obd-gallery-nav obd-gallery-nav-right"
                                Icon="@Icons.Material.Filled.ChevronRight"
-                               Color="Color.Primary"
-                               Variant="Variant.Filled"
                                Disabled="Images.Count <= 1"
                                OnClick="ShowNext" />
+                <span class="obd-gallery-counter">@(_index + 1) / @Images.Count</span>
             </div>
 
             <div class="obd-gallery-thumbnails">
@@ -35,9 +37,6 @@
             </div>
         }
     </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Close">Close</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {

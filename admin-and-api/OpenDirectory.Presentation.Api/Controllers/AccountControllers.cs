@@ -49,6 +49,42 @@ public sealed class UsersController(IUserService users) : ControllerBase
     [HttpPut("me")]
     public async Task<ActionResult<UserDto>> UpdateMe(UpdateProfileRequest request, CancellationToken ct) =>
         Ok(await users.UpdateCurrentAsync(request, ct));
+
+    [HttpPost("me/verification")]
+    public async Task<ActionResult<UserDto>> SubmitVerification(SubmitVerificationRequest request, CancellationToken ct) =>
+        Ok(await users.SubmitVerificationAsync(request, ct));
+}
+
+[ApiController]
+[Route("api/v1/notifications")]
+[Authorize]
+public sealed class NotificationsController(INotificationService notifications) : ControllerBase
+{
+    [HttpGet]
+    [PageActivity("Notifications")]
+    public async Task<ActionResult<PagedResult<NotificationDto>>> List(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        Ok(await notifications.GetMineAsync(page, pageSize, ct));
+
+    [HttpGet("unread-count")]
+    public async Task<ActionResult<UnreadCountDto>> UnreadCount(CancellationToken ct) =>
+        Ok(await notifications.GetUnreadCountAsync(ct));
+
+    [HttpPost("read-all")]
+    public async Task<IActionResult> MarkAllRead(CancellationToken ct)
+    {
+        await notifications.MarkAllReadAsync(ct);
+        return NoContent();
+    }
+
+    [HttpGet("{id}")]
+    [PageActivity("NotificationDetail")]
+    public async Task<ActionResult<NotificationDto>> Get(string id, CancellationToken ct) =>
+        Ok(await notifications.GetAsync(id, ct));
+
+    [HttpPost("{id}/read")]
+    public async Task<ActionResult<NotificationDto>> MarkRead(string id, CancellationToken ct) =>
+        Ok(await notifications.MarkReadAsync(id, ct));
 }
 
 [ApiController]

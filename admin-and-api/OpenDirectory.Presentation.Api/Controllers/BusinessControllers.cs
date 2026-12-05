@@ -121,4 +121,45 @@ public sealed class AdminController(IAdminService admin) : ControllerBase
     [HttpPatch("businesses/{id}/status")]
     public async Task<ActionResult<BusinessDetailDto>> UpdateBusinessStatus(string id, UpdateBusinessStatusRequest request, CancellationToken ct) =>
         Ok(await admin.UpdateBusinessStatusAsync(id, request, ct));
+
+    [HttpPatch("users/{id}/verification")]
+    public async Task<ActionResult<AdminUserDto>> ReviewVerification(string id, AdminReviewVerificationRequest request, CancellationToken ct) =>
+        Ok(await admin.ReviewVerificationAsync(id, request, ct));
+
+    [HttpGet("claims")]
+    public async Task<ActionResult<PagedResult<ClaimDto>>> Claims([FromQuery] ClaimListRequest request, CancellationToken ct) =>
+        Ok(await admin.GetClaimsAsync(request, ct));
+
+    [HttpGet("claims/{id}")]
+    public async Task<ActionResult<ClaimDto>> Claim(string id, CancellationToken ct) =>
+        Ok(await admin.GetClaimAsync(id, ct));
+
+    [HttpPatch("claims/{id}/review")]
+    public async Task<ActionResult<ClaimDto>> ReviewClaim(string id, AdminReviewClaimRequest request, CancellationToken ct) =>
+        Ok(await admin.ReviewClaimAsync(id, request, ct));
+}
+
+[ApiController]
+[Route("api/v1")]
+[Authorize]
+public sealed class ClaimsController(IClaimService claims) : ControllerBase
+{
+    /// <summary>Opens a claim on a listing (idempotent: returns the caller's open claim if there is one).</summary>
+    [HttpPost("businesses/{businessId}/claims")]
+    public async Task<ActionResult<ClaimDto>> Create(string businessId, CancellationToken ct) =>
+        Ok(await claims.CreateAsync(businessId, ct));
+
+    [HttpGet("claims")]
+    [PageActivity("MyClaims")]
+    public async Task<ActionResult<PagedResult<ClaimDto>>> Mine([FromQuery] ClaimListRequest request, CancellationToken ct) =>
+        Ok(await claims.GetMineAsync(request, ct));
+
+    [HttpGet("claims/{id}")]
+    [PageActivity("ClaimDetail")]
+    public async Task<ActionResult<ClaimDto>> Get(string id, CancellationToken ct) =>
+        Ok(await claims.GetAsync(id, ct));
+
+    [HttpPut("claims/{id}")]
+    public async Task<ActionResult<ClaimDto>> Update(string id, UpdateClaimRequest request, CancellationToken ct) =>
+        Ok(await claims.UpdateAsync(id, request, ct));
 }
