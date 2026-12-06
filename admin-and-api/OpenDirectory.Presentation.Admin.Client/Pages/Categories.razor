@@ -1,0 +1,121 @@
+@page "/configuration/categories"
+@inject ICatalogApi Api
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Categories · Open Business Directory</PageTitle>
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+    <PageHeading Title="Categories" Subtitle="Business categories offered in the apps and on the business forms" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">New category</MudButton>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" Variant="Variant.Outlined">@_error</MudAlert>
+}
+
+<MudTable T="AdminCategoryDto" Items="_items" Loading="_loading" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+          RowClass="obd-clickable" OnRowClick="args => EditAsync(args.Item!)">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>Icon</MudTh>
+        <MudTh>Sort order</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh Style="text-align:right">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="c">
+        <MudTd DataLabel="Name">
+            <div>@c.NameEn</div>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">@c.NameMy</MudText>
+        </MudTd>
+        <MudTd DataLabel="Icon">@(string.IsNullOrEmpty(c.Icon) ? "—" : c.Icon)</MudTd>
+        <MudTd DataLabel="Sort order">@c.SortOrder</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="@(c.IsActive ? Color.Success : Color.Default)">@(c.IsActive ? "Active" : "Inactive")</MudChip>
+        </MudTd>
+        <MudTd DataLabel="Actions" Style="text-align:right; white-space:nowrap">
+            <div @onclick:stopPropagation="true" style="display:inline-block">
+                <MudTooltip Text="Edit"><MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(c)" aria-label="Edit category" /></MudTooltip>
+                <MudTooltip Text="Delete"><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(c)" aria-label="Delete category" /></MudTooltip>
+            </div>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="pa-6 mud-text-secondary">No categories yet. Add the first one.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText Class="pa-6 mud-text-secondary">Loading…</MudText>
+    </LoadingContent>
+</MudTable>
+
+@code {
+    private IReadOnlyList<AdminCategoryDto> _items = [];
+    private bool _loading;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = await Api.ManageCategoriesAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        var dialog = await Dialogs.ShowAsync<CategoryFormDialog>("New category", new DialogParameters<CategoryFormDialog>(),
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Category created.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(AdminCategoryDto category)
+    {
+        var dialog = await Dialogs.ShowAsync<CategoryFormDialog>("Edit category",
+            new DialogParameters<CategoryFormDialog> { { x => x.Category, category } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Category updated.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AdminCategoryDto category)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Delete category",
+            $"Delete “{category.NameEn}”? Categories that businesses still use cannot be deleted; deactivate them instead.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true) return;
+
+        try
+        {
+            await Api.DeleteCategoryAsync(category.Id);
+            Snackbar.Add($"“{category.NameEn}” deleted.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Display, Severity.Error);
+            if (ex.IsConflict) await LoadAsync();
+        }
+    }
+}

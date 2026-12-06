@@ -14,7 +14,7 @@ import { TextField } from '@/components/TextField';
 import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
 import { spacing } from '@/theme';
-import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 import { errorMessage, fieldError } from '@/utils/errors';
 import { blankToNull, isEmail } from '@/utils/validation';
 
@@ -93,7 +93,7 @@ export default function EditProfileScreen() {
         rowVersion: me.data.rowVersion,
       });
       setUser(updated);
-      alert(t('profile.saved'));
+      toast.success(t('profile.saved'));
       router.back();
     } catch (e) {
       setFieldMessage(fieldError(e, 'displayName'));

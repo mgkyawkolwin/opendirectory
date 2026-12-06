@@ -32,10 +32,12 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();
+        services.AddScoped<ICatalogAdminRepository, CatalogAdminRepository>();
         services.AddScoped<IBusinessRepository, BusinessRepository>();
         services.AddScoped<IEngagementRepository, EngagementRepository>();
         services.AddScoped<IClaimRepository, ClaimRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<ISupportMessageRepository, SupportMessageRepository>();
         services.AddScoped<IPageActivityRepository, PageActivityRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         return services;

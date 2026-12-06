@@ -1,0 +1,95 @@
+@inject ICatalogApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+        <MudForm @ref="_form" Spacing="2">
+            <MudTextField @bind-Value="_nameEn" Label="Name (English)" Variant="Variant.Outlined" MaxLength="100"
+                          Required="true" RequiredError="English name is required" />
+            <MudTextField @bind-Value="_nameMy" Label="Name (Myanmar)" Variant="Variant.Outlined" MaxLength="100"
+                          Required="true" RequiredError="Burmese name is required" />
+            <MudTextField @bind-Value="_icon" Label="Icon (optional)" Variant="Variant.Outlined" MaxLength="50"
+                          HelperText="Icon key shown with the category in the apps. Leave empty for none." />
+            <MudNumericField T="int" @bind-Value="_sortOrder" Label="Sort order" Variant="Variant.Outlined" Min="0" Max="100000"
+                             HelperText="Lower numbers are listed first." />
+            <MudSwitch T="bool" @bind-Value="_isActive" Label="Active" Color="Color.Success" UncheckedColor="Color.Default" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Inactive categories are hidden from the apps and from the business forms. Existing businesses keep their category.</MudText>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_busy">
+            @(IsEdit ? "Save changes" : "Create category")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm _form = default!;
+    private string _nameEn = string.Empty;
+    private string _nameMy = string.Empty;
+    private string _icon = string.Empty;
+    private int _sortOrder;
+    private bool _isActive = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The category being edited; null creates a new one.</summary>
+    [Parameter] public AdminCategoryDto? Category { get; set; }
+
+    private bool IsEdit => Category is not null;
+
+    protected override void OnInitialized()
+    {
+        if (Category is null) return;
+        _nameEn = Category.NameEn;
+        _nameMy = Category.NameMy;
+        _icon = Category.Icon ?? string.Empty;
+        _sortOrder = Category.SortOrder;
+        _isActive = Category.IsActive;
+    }
+
+    private async Task SaveAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var request = new AdminCategoryUpsertRequest
+            {
+                NameEn = _nameEn.Trim(),
+                NameMy = _nameMy.Trim(),
+                Icon = string.IsNullOrWhiteSpace(_icon) ? null : _icon.Trim(),
+                SortOrder = _sortOrder,
+                IsActive = _isActive,
+                RowVersion = Category?.RowVersion ?? 0
+            };
+
+            var saved = Category is null
+                ? await Api.CreateCategoryAsync(request)
+                : await Api.UpdateCategoryAsync(Category.Id, request);
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Code switch
+            {
+                "CATEGORY_NAME_TAKEN" => "A category with this English name already exists.",
+                "CONCURRENCY_CONFLICT" => "This category was changed by someone else. Close the dialog and reopen it to see the latest data.",
+                _ => ex.Display
+            };
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

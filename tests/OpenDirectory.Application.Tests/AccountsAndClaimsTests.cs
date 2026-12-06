@@ -170,18 +170,19 @@ public class AccountsAndClaimsTests : IDisposable
         Assert.Empty((await Run(admin, sp => sp.GetRequiredService<IAdminService>().GetUsersAsync(
             new AdminUserQuery { Verification = VerificationStatus.Pending }, default))).Items);
 
+        // The submission confirmation plus the decision.
         var unread = await Run(user, sp => sp.GetRequiredService<INotificationService>().GetUnreadCountAsync(default));
-        Assert.Equal(1, unread.Count);
+        Assert.Equal(2, unread.Count);
 
         var list = await Run(user, sp => sp.GetRequiredService<INotificationService>().GetMineAsync(1, 20, default));
-        var message = Assert.Single(list.Items);
-        Assert.Equal("VerificationRejected", message.Type);
+        Assert.Single(list.Items, n => n.Type == "VerificationSubmitted");
+        var message = Assert.Single(list.Items, n => n.Type == "VerificationRejected");
         Assert.Equal("ID photo is blurry", message.Reason);
         Assert.False(message.IsRead);
 
         var read = await Run(user, sp => sp.GetRequiredService<INotificationService>().MarkReadAsync(message.Id, default));
         Assert.True(read.IsRead);
-        Assert.Equal(0, (await Run(user, sp => sp.GetRequiredService<INotificationService>().GetUnreadCountAsync(default))).Count);
+        Assert.Equal(1, (await Run(user, sp => sp.GetRequiredService<INotificationService>().GetUnreadCountAsync(default))).Count);
 
         // Messages are private to their owner.
         var other = await _host.AddUserAsync("other@x.com");
@@ -210,6 +211,112 @@ public class AccountsAndClaimsTests : IDisposable
         Assert.Equal(0, (await Run(user, sp => sp.GetRequiredService<INotificationService>().GetUnreadCountAsync(default))).Count);
     }
 
+    // ---- event notifications --------------------------------------------------------------------
+
+    private async Task<List<NotificationDto>> Inbox(User user) =>
+        (await Run(user, sp => sp.GetRequiredService<INotificationService>().GetMineAsync(1, 50, default))).Items.ToList();
+
+    [Fact]
+    public async Task Submitting_verification_confirms_to_the_user_with_a_message()
+    {
+        var auth = await Register("submitter");
+        var user = await LoadUser(auth.User.Id);
+        await Run(user, sp => sp.GetRequiredService<IUserService>().SubmitVerificationAsync(new SubmitVerificationRequest
+        {
+            IdFrontImageUrl = "users/identity/front.jpg", IdBackImageUrl = "users/identity/back.jpg", Phone = "+95 9 123"
+        }, default));
+
+        var message = Assert.Single(await Inbox(user));
+        Assert.Equal("VerificationSubmitted", message.Type);
+        Assert.False(message.IsRead);
+    }
+
+    [Fact]
+    public async Task Message_text_is_localized_by_the_server_when_it_is_read()
+    {
+        var owner = await _host.AddUserAsync("owner@x.com", UserRole.Admin);
+        var business = await ApprovedBusiness(owner);
+        var fan = await _host.AddUserAsync("fan@x.com");
+        await Run(fan, sp => sp.GetRequiredService<IEngagementService>().RateAsync(business.Id, new RateBusinessRequest { Rating = 5 }, default));
+
+        _host.CurrentUser.Language = "en";
+        var english = Assert.Single(await Inbox(owner));
+        Assert.Equal("New rating on Claimable", english.Title);
+        Assert.Contains("5/5", english.Message);
+        Assert.Contains(fan.DisplayName, english.Message);
+
+        _host.CurrentUser.Language = "my-MM";
+        var burmese = Assert.Single(await Inbox(owner));
+        Assert.Equal(english.Id, burmese.Id);
+        Assert.DoesNotContain("New rating", burmese.Title);
+        Assert.Contains("Claimable", burmese.Title);
+        Assert.Contains(fan.DisplayName, burmese.Message);
+    }
+
+    [Fact]
+    public async Task Owner_is_notified_when_the_business_is_rated_liked_and_saved_but_not_for_own_actions()
+    {
+        var owner = await _host.AddUserAsync("owner@x.com", UserRole.Admin);
+        var business = await ApprovedBusiness(owner);
+        var fan = await _host.AddUserAsync("fan@x.com");
+
+        await Run(fan, sp => sp.GetRequiredService<IEngagementService>().RateAsync(business.Id, new RateBusinessRequest { Rating = 4, Comment = "Great food" }, default));
+        await Run(fan, sp => sp.GetRequiredService<IEngagementService>().LikeAsync(business.Id, default));
+        await Run(fan, sp => sp.GetRequiredService<IEngagementService>().FavoriteAsync(business.Id, default));
+        // Liking your own business sends nothing.
+        await Run(owner, sp => sp.GetRequiredService<IEngagementService>().LikeAsync(business.Id, default));
+
+        var inbox = await Inbox(owner);
+        Assert.Equal(3, inbox.Count);
+        var rated = Assert.Single(inbox, n => n.Type == "BusinessRated");
+        Assert.Equal("Great food", rated.Reason);
+        Assert.Contains("4/5", rated.Message);
+        Assert.Single(inbox, n => n.Type == "BusinessLiked");
+        Assert.Single(inbox, n => n.Type == "BusinessFavorited");
+        Assert.Empty(await Inbox(fan));
+    }
+
+    [Fact]
+    public async Task Claim_events_notify_claimant_and_owner_and_the_losing_claimants()
+    {
+        var admin = await _host.AddUserAsync("admin@x.com", UserRole.Admin);
+        var business = await ApprovedBusiness(admin);
+        var winner = await _host.AddUserAsync("winner@x.com");
+        var loser = await _host.AddUserAsync("loser@x.com");
+
+        var winning = await Run(winner, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
+        await Run(loser, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
+        // Asking again does not send a second message.
+        await Run(winner, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
+
+        Assert.Single(await Inbox(winner), n => n.Type == "ClaimSubmitted");
+        Assert.Equal(2, (await Inbox(admin)).Count(n => n.Type == "ClaimReceived"));
+
+        await Run(admin, sp => sp.GetRequiredService<IAdminService>().ReviewClaimAsync(winning.Id,
+            new AdminReviewClaimRequest { Status = ClaimStatus.Approved, ReviewNote = "Looks good", RowVersion = winning.RowVersion }, default));
+
+        var approved = Assert.Single(await Inbox(winner), n => n.Type == "ClaimApproved");
+        Assert.Equal("Looks good", approved.Reason);
+        Assert.Single(await Inbox(loser), n => n.Type == "ClaimRejected");
+    }
+
+    [Fact]
+    public async Task Owner_is_notified_when_an_admin_changes_the_business_status()
+    {
+        var admin = await _host.AddUserAsync("admin@x.com", UserRole.Admin);
+        var business = await ApprovedBusiness(admin);
+        var owner = await _host.AddUserAsync("owner@x.com");
+        var winning = await Run(owner, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
+        await Run(admin, sp => sp.GetRequiredService<IAdminService>().ReviewClaimAsync(winning.Id,
+            new AdminReviewClaimRequest { Status = ClaimStatus.Approved, RowVersion = winning.RowVersion }, default));
+        var current = await Run(admin, sp => sp.GetRequiredService<IBusinessService>().GetAsync(business.Id, default));
+
+        await Run(admin, sp => sp.GetRequiredService<IAdminService>().UpdateBusinessStatusAsync(business.Id,
+            new UpdateBusinessStatusRequest { Status = BusinessStatus.Disabled, RowVersion = current.RowVersion }, default));
+
+        Assert.Single(await Inbox(owner), n => n.Type == "BusinessDisabled");
+    }
+
     // ---- claims -----------------------------------------------------------------------------------
 
     [Fact]
@@ -223,6 +330,8 @@ public class AccountsAndClaimsTests : IDisposable
         var second = await Run(claimant, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
         Assert.Equal(first.Id, second.Id);
         Assert.Equal("Pending", first.Status);
+        Assert.False(first.AlreadyExisted);
+        Assert.True(second.AlreadyExisted);
 
         var own = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             Run(admin, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default)));
@@ -239,9 +348,16 @@ public class AccountsAndClaimsTests : IDisposable
 
         var claim = await Run(claimant, sp => sp.GetRequiredService<IClaimService>().CreateAsync(business.Id, default));
         var updated = await Run(claimant, sp => sp.GetRequiredService<IClaimService>().UpdateAsync(claim.Id,
-            new UpdateClaimRequest { Notes = "  I run this shop  ", DocumentUrls = ["businesses/claims/a.pdf", "businesses/claims/b.jpg"], RowVersion = claim.RowVersion }, default));
+            new UpdateClaimRequest
+            {
+                Notes = "  I run this shop  ", LegalName = " Ma Hla ", ContactPhone = "+95 9 555", ContactEmail = "owner@shop.com",
+                DocumentUrls = ["businesses/claims/a.pdf", "businesses/claims/b.jpg"], RowVersion = claim.RowVersion
+            }, default));
 
         Assert.Equal("I run this shop", updated.Notes);
+        Assert.Equal("Ma Hla", updated.LegalName);
+        Assert.Equal("+95 9 555", updated.ContactPhone);
+        Assert.Equal("owner@shop.com", updated.ContactEmail);
         Assert.Equal(2, updated.DocumentUrls.Count);
 
         var mine = await Run(claimant, sp => sp.GetRequiredService<IClaimService>().GetMineAsync(new ClaimListRequest(), default));

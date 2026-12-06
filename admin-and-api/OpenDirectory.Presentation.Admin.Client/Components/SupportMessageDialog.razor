@@ -1,0 +1,134 @@
+@inject ISupportMessagesApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" />
+        }
+        else if (_message is null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
+        }
+        else
+        {
+            <div class="d-flex align-center justify-space-between mb-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1">@Value(_message.Title, "Support message")</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">
+                        From @_message.Name (account: @_message.UserDisplayName@(string.IsNullOrEmpty(_message.UserEmail) ? string.Empty : $", {_message.UserEmail}")) · @Format.Stamp(_message.CreatedAt)
+                    </MudText>
+                </div>
+                <StatusChip Status="@_message.Status" />
+            </div>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+            }
+
+            <MudGrid Spacing="2" Class="mb-3">
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Name</MudText>
+                    <MudText>@_message.Name</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Phone</MudText>
+                    <MudText>@Value(_message.Phone, "—")</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Email</MudText>
+                    <MudText Style="word-break:break-all">@Value(_message.Email, "—")</MudText>
+                </MudItem>
+            </MudGrid>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Message</MudText>
+            <MudPaper Class="pa-3 mb-3" Outlined="true">
+                <MudText Style="white-space:pre-wrap">@_message.Message</MudText>
+            </MudPaper>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Replies</MudText>
+            @if (_message.Replies.Count == 0)
+            {
+                <MudText Class="mb-3">No replies yet.</MudText>
+            }
+            else
+            {
+                @foreach (var reply in _message.Replies)
+                {
+                    <MudPaper Class="pa-3 mb-2" Outlined="true">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Format.Stamp(reply.CreatedAt)</MudText>
+                        <MudText Style="white-space:pre-wrap">@reply.Message</MudText>
+                    </MudPaper>
+                }
+            }
+
+            <MudTextField @bind-Value="_reply" Label="Reply to user" Variant="Variant.Outlined" Lines="4" MaxLength="1000"
+                          Counter="1000" Disabled="_busy" Class="mt-3"
+                          HelperText="The reply is sent to the user as an in-app notification." />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+        @if (_message is not null)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SendReplyAsync"
+                       Disabled="@(_busy || string.IsNullOrWhiteSpace(_reply))">Send reply</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private SupportMessageDetailDto? _message;
+    private string _reply = string.Empty;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string MessageId { get; set; } = string.Empty;
+
+    // Loading the message through Open is what marks it as read on the server.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _message = await Api.OpenAsync(MessageId);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string Value(string? text, string fallback) =>
+        string.IsNullOrWhiteSpace(text) ? fallback : text;
+
+    private async Task SendReplyAsync()
+    {
+        if (_message is null || string.IsNullOrWhiteSpace(_reply)) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            _message = await Api.ReplyAsync(_message.Id, _reply.Trim());
+            _reply = string.Empty;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(true));
+}

@@ -42,6 +42,48 @@ public sealed record AdminReviewClaimRequest
     public int RowVersion { get; init; }
 }
 
+public sealed record AdminSupportListRequest
+{
+    public string? Search { get; init; }
+    public SupportMessageStatus? Status { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+/// <summary>List row. The message body is only sent by the detail call, so opening a row is what reads it.</summary>
+public sealed record SupportMessageSummaryDto(
+    string Id,
+    string UserId,
+    string UserDisplayName,
+    string? Title,
+    string Name,
+    string? Email,
+    string Status,
+    DateTime CreatedAt,
+    DateTime? ReadAt);
+
+public sealed record SupportMessageDetailDto(
+    string Id,
+    string UserId,
+    string UserDisplayName,
+    string UserEmail,
+    string? Title,
+    string Name,
+    string? Phone,
+    string? Email,
+    string Message,
+    string Status,
+    DateTime CreatedAt,
+    DateTime? ReadAt,
+    IReadOnlyList<SupportReplyDto> Replies);
+
+public sealed record SupportReplyDto(string Id, string Message, DateTime CreatedAt);
+
+public sealed record AdminReplySupportRequest
+{
+    public string Message { get; init; } = string.Empty;
+}
+
 public sealed record AdminUserQuery
 {
     public string? Search { get; init; }
@@ -92,6 +134,48 @@ public sealed record AdminResetPasswordRequest
     public string NewPassword { get; init; } = string.Empty;
 }
 
+/// <summary>Category row as the admin sees it (inactive rows included).</summary>
+public sealed record AdminCategoryDto(
+    string Id,
+    string NameEn,
+    string NameMy,
+    string? Icon,
+    int SortOrder,
+    bool IsActive,
+    int RowVersion,
+    DateTime? UpdatedAt);
+
+/// <summary>Create or update body. RowVersion is the version the admin last saw; it is ignored on create.</summary>
+public sealed record AdminCategoryUpsertRequest
+{
+    public string NameEn { get; init; } = string.Empty;
+    public string NameMy { get; init; } = string.Empty;
+    public string? Icon { get; init; }
+    public int SortOrder { get; init; }
+    public bool IsActive { get; init; } = true;
+    public int RowVersion { get; init; }
+}
+
+/// <summary>Country row as the admin sees it (inactive rows included).</summary>
+public sealed record AdminCountryDto(
+    string Id,
+    string Code,
+    string NameEn,
+    string NameMy,
+    bool IsActive,
+    int RowVersion,
+    DateTime? UpdatedAt);
+
+/// <summary>Create or update body. Code is fixed after creation; RowVersion is ignored on create.</summary>
+public sealed record AdminCountryUpsertRequest
+{
+    public string Code { get; init; } = string.Empty;
+    public string NameEn { get; init; } = string.Empty;
+    public string NameMy { get; init; } = string.Empty;
+    public bool IsActive { get; init; } = true;
+    public int RowVersion { get; init; }
+}
+
 public sealed record ActivityQuery
 {
     public string? Search { get; init; }
@@ -136,6 +220,9 @@ public sealed record DashboardKpis(
     int PageViewsPrevious,
     int ActiveVisitors,
     int UniqueDevices);
+
+/// <summary>Version of the Admin Host build, shown in the portal side menu.</summary>
+public sealed record AppVersionDto(string Version);
 
 public sealed record DashboardDto(
     DateTime GeneratedAt,

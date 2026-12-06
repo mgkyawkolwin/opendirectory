@@ -7,7 +7,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Layout';
 import { LanguageSelect } from '@/components/PreferenceSelects';
-import { leaveAuthFlow, SocialButtons } from '@/components/SocialButtons';
+import { goHomeAfterSignIn, leaveAuthFlow, SocialButtons } from '@/components/SocialButtons';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/store/auth';
 import { spacing } from '@/theme';
@@ -33,7 +33,7 @@ export default function LoginScreen() {
     setBusy(true);
     try {
       await setSession(await authApi.login({ username: username.trim(), password }));
-      leaveAuthFlow();
+      goHomeAfterSignIn();
     } catch (e) {
       setFormError(errorMessage(e));
     } finally {

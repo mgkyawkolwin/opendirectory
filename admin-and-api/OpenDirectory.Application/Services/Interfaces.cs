@@ -43,6 +43,19 @@ public interface ICatalogService
     Task<IReadOnlyList<CountryDto>> GetCountriesAsync(CancellationToken ct);
 }
 
+public interface ICatalogAdminService
+{
+    Task<IReadOnlyList<AdminCategoryDto>> GetCategoriesAsync(CancellationToken ct);
+    Task<AdminCategoryDto> CreateCategoryAsync(AdminCategoryUpsertRequest request, CancellationToken ct);
+    Task<AdminCategoryDto> UpdateCategoryAsync(string id, AdminCategoryUpsertRequest request, CancellationToken ct);
+    Task DeleteCategoryAsync(string id, CancellationToken ct);
+
+    Task<IReadOnlyList<AdminCountryDto>> GetCountriesAsync(CancellationToken ct);
+    Task<AdminCountryDto> CreateCountryAsync(AdminCountryUpsertRequest request, CancellationToken ct);
+    Task<AdminCountryDto> UpdateCountryAsync(string id, AdminCountryUpsertRequest request, CancellationToken ct);
+    Task DeleteCountryAsync(string id, CancellationToken ct);
+}
+
 public interface IBusinessService
 {
     Task<PagedResult<BusinessSummaryDto>> SearchAsync(BusinessListRequest request, CancellationToken ct);
@@ -79,6 +92,21 @@ public interface IAdminService
     Task<PagedResult<BusinessSummaryDto>> GetBusinessesAsync(AdminBusinessListRequest request, CancellationToken ct);
     Task<BusinessDetailDto> UpdateBusinessStatusAsync(string id, UpdateBusinessStatusRequest request, CancellationToken ct);
     Task<PagedResult<ActivityLogDto>> GetActivityAsync(ActivityQuery query, CancellationToken ct);
+}
+
+public interface ISupportService
+{
+    /// <summary>Stores the contact-form message and notifies the sender in the in-app inbox.</summary>
+    Task<SupportMessageSubmittedDto> SubmitAsync(SubmitSupportRequest request, CancellationToken ct);
+}
+
+public interface ISupportAdminService
+{
+    Task<PagedResult<SupportMessageSummaryDto>> GetMessagesAsync(AdminSupportListRequest request, CancellationToken ct);
+    /// <summary>Returns the full message and marks it as read if it was unread.</summary>
+    Task<SupportMessageDetailDto> OpenMessageAsync(string id, CancellationToken ct);
+    /// <summary>Stores the reply and sends it to the user as an in-app message.</summary>
+    Task<SupportMessageDetailDto> ReplyAsync(string id, AdminReplySupportRequest request, CancellationToken ct);
 }
 
 /// <summary>Authentication for the admin portal: same credentials and tokens, restricted to administrators.</summary>

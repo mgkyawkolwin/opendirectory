@@ -1,3 +1,6 @@
+@inject IAppInfoApi AppInfo
+
+<div class="d-flex flex-column" style="height: 100%;">
 <MudNavMenu Class="pt-2">
     <MudText Typo="Typo.overline" Class="px-4 mt-2 mud-text-secondary">Overview</MudText>
     <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
@@ -7,7 +10,35 @@
     <MudNavLink Href="verifications" Icon="@Icons.Material.Filled.VerifiedUser">Verification requests</MudNavLink>
     <MudNavLink Href="businesses" Icon="@Icons.Material.Filled.Business">Businesses</MudNavLink>
     <MudNavLink Href="claims" Icon="@Icons.Material.Filled.AssignmentInd">Claims</MudNavLink>
+    <MudNavLink Href="support-messages" Icon="@Icons.Material.Filled.SupportAgent">Support Message</MudNavLink>
+
+    <MudText Typo="Typo.overline" Class="px-4 mt-4 mud-text-secondary">Configuration</MudText>
+    <MudNavLink Href="configuration/categories" Icon="@Icons.Material.Filled.Category">Categories</MudNavLink>
+    <MudNavLink Href="configuration/countries" Icon="@Icons.Material.Filled.Public">Countries</MudNavLink>
 
     <MudText Typo="Typo.overline" Class="px-4 mt-4 mud-text-secondary">Monitoring</MudText>
     <MudNavLink Href="activity" Icon="@Icons.Material.Filled.Timeline">Activity log</MudNavLink>
 </MudNavMenu>
+
+@if (_version is not null)
+{
+    <MudText Typo="Typo.caption" Class="mt-auto px-4 py-3 mud-text-secondary">Version @_version</MudText>
+}
+</div>
+
+@code {
+    private string? _version;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Version of the Admin Host, read at runtime from the host project file.
+            _version = (await AppInfo.GetVersionAsync()).Version;
+        }
+        catch (Exception)
+        {
+            // The menu still renders without a version if the host cannot be reached.
+        }
+    }
+}

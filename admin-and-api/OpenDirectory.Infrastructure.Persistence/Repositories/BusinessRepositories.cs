@@ -33,8 +33,14 @@ internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigne
         if (!string.IsNullOrEmpty(q.FavoriteOfUserId))
         {
             if (!IsValidId(q.FavoriteOfUserId)) return EmptyPage(q.Page, q.PageSize);
-            var favoriteOf = q.FavoriteOfUserId;
-            query = query.Where(b => db.BusinessFavorites.Any(f => f.BusinessId == b.Id && f.UserId == favoriteOf));
+            // The MongoDB provider cannot translate a correlated subquery across collections,
+            // so resolve the user's favorite business IDs first and filter with Contains (translated to $in).
+            var favoritedIds = await db.BusinessFavorites.AsNoTracking()
+                .Where(f => f.UserId == q.FavoriteOfUserId)
+                .Select(f => f.BusinessId)
+                .ToListAsync(ct);
+            if (favoritedIds.Count == 0) return EmptyPage(q.Page, q.PageSize);
+            query = query.Where(b => favoritedIds.Contains(b.Id));
         }
         if (!string.IsNullOrEmpty(q.CategoryId))
         {
@@ -233,18 +239,21 @@ internal sealed class ClaimRepository(AppDbContext db, IObjectStorageUrlSigner s
     private sealed record ClaimRow(
         string Id, string BusinessId, string BusinessName, string? BusinessLogo, string UserId, string UserDisplayName,
         string UserEmail, string Status, string? Notes, List<string> DocumentUrls, string? ReviewNote,
-        DateTime CreatedAt, DateTime UpdatedAt, DateTime? ReviewedAt, int RowVersion);
+        DateTime CreatedAt, DateTime UpdatedAt, DateTime? ReviewedAt, int RowVersion,
+        string? LegalName, string? ContactPhone, string? ContactEmail);
 
     private static IQueryable<ClaimRow> Project(IQueryable<BusinessClaim> claims) =>
         claims.Select(c => new ClaimRow(
             c.Id, c.BusinessId, c.Business!.Name, c.Business.LogoImageUrl, c.UserId, c.User!.DisplayName, c.User.Email,
-            c.Status.ToString(), c.Notes, c.DocumentUrls, c.ReviewNote, c.CreatedAt, c.UpdatedAt, c.ReviewedAt, c.RowVersion));
+            c.Status.ToString(), c.Notes, c.DocumentUrls, c.ReviewNote, c.CreatedAt, c.UpdatedAt, c.ReviewedAt, c.RowVersion,
+            c.LegalName, c.ContactPhone, c.ContactEmail));
 
     private ClaimDto ToDto(ClaimRow r) =>
         new(r.Id, r.BusinessId, r.BusinessName, signer.SignReadUrl(r.BusinessLogo), r.UserId, r.UserDisplayName, r.UserEmail,
             r.Status, r.Notes,
             r.DocumentUrls.Select(signer.SignReadUrl).Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u!).ToList(),
-            r.ReviewNote, r.CreatedAt, r.UpdatedAt, r.ReviewedAt, r.RowVersion);
+            r.ReviewNote, r.CreatedAt, r.UpdatedAt, r.ReviewedAt, r.RowVersion,
+            LegalName: r.LegalName, ContactPhone: r.ContactPhone, ContactEmail: r.ContactEmail);
 
     private static bool IsValidId(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);
 }
@@ -286,13 +295,14 @@ internal sealed class EngagementRepository(AppDbContext db, IObjectStorageUrlSig
     {
         if (!IsValidId(businessId)) return;
 
-        var stats = await db.BusinessRatings.Where(r => r.BusinessId == businessId)
-            .GroupBy(r => r.BusinessId)
-            .Select(g => new { Count = g.Count(), Avg = g.Average(r => (double)r.Rating) })
-            .FirstOrDefaultAsync(ct);
+        // The MongoDB provider cannot translate GroupBy aggregates, so the (small) list of ratings is summed in memory.
+        var ratings = await db.BusinessRatings.AsNoTracking()
+            .Where(r => r.BusinessId == businessId)
+            .Select(r => r.Rating)
+            .ToListAsync(ct);
 
-        var count = stats?.Count ?? 0;
-        var avg = stats is null ? 0d : Math.Round(stats.Avg, 2);
+        var count = ratings.Count;
+        var avg = count == 0 ? 0d : Math.Round(ratings.Average(r => (double)r), 2);
         var business = await db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
         if (business is null) return;
         business.RatingCount = count;

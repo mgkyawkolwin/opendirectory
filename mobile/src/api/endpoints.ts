@@ -55,6 +55,14 @@ export interface VerificationBody {
   email?: string | null;
 }
 
+export interface SupportBody {
+  title?: string | null;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  message: string;
+}
+
 export const authApi = {
   register: (body: RegisterBody) => request<AuthResponse>('/auth/register', { method: 'POST', body, anonymous: true }),
 
@@ -123,8 +131,22 @@ export const claimApi = {
 
   get: (id: string) => request<Claim>(`/claims/${id}`, { screen: 'ClaimDetail' }),
 
-  update: (id: string, body: { notes: string | null; documentUrls: string[]; rowVersion: number }) =>
-    request<Claim>(`/claims/${id}`, { method: 'PUT', body }),
+  update: (
+    id: string,
+    body: {
+      notes: string | null;
+      legalName: string | null;
+      contactPhone: string | null;
+      contactEmail: string | null;
+      documentUrls: string[];
+      rowVersion: number;
+    },
+  ) => request<Claim>(`/claims/${id}`, { method: 'PUT', body }),
+};
+
+/** Contact-form message to the support team. The reply arrives later as an in-app notification. */
+export const supportApi = {
+  submit: (body: SupportBody) => request<{ id: string; createdAt: string }>('/support/messages', { method: 'POST', body }),
 };
 
 export const catalogApi = {

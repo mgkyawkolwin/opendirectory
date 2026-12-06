@@ -12,16 +12,19 @@ namespace OpenDirectory.Application.Services;
 public sealed class EngagementService(
     IBusinessRepository businesses,
     IEngagementRepository engagement,
+    IUserRepository users,
+    INotificationRepository notifications,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IValidator<RateBusinessRequest> rateValidator,
     ILogger<EngagementService> logger) : IEngagementService
 {
     public Task<BusinessEngagementDto> LikeAsync(string businessId, CancellationToken ct) =>
-        MutateAsync(businessId, async (_, userId) =>
+        MutateAsync(businessId, async (business, userId) =>
         {
             if (await engagement.FindLikeAsync(businessId, userId, ct) is not null) return;
             engagement.Add(new BusinessLike { BusinessId = businessId, UserId = userId });
+            await NotifyOwnerAsync(business, userId, NotificationFactory.Liked, ct);
             await unitOfWork.SaveChangesAsync(ct);
             await engagement.AdjustLikeCountAsync(businessId, +1, ct);
         }, ct);
@@ -37,10 +40,11 @@ public sealed class EngagementService(
         }, ct, requireApproved: false);
 
     public Task<BusinessEngagementDto> FavoriteAsync(string businessId, CancellationToken ct) =>
-        MutateAsync(businessId, async (_, userId) =>
+        MutateAsync(businessId, async (business, userId) =>
         {
             if (await engagement.FindFavoriteAsync(businessId, userId, ct) is not null) return;
             engagement.Add(new BusinessFavorite { BusinessId = businessId, UserId = userId });
+            await NotifyOwnerAsync(business, userId, NotificationFactory.Favorited, ct);
             await unitOfWork.SaveChangesAsync(ct);
             await engagement.AdjustFavoriteCountAsync(businessId, +1, ct);
         }, ct);
@@ -81,6 +85,8 @@ public sealed class EngagementService(
                 rating.Comment = request.Comment.NullIfBlank();
             }
 
+            await NotifyOwnerAsync(business, userId,
+                (owner, actor, name) => NotificationFactory.Rated(owner, actor, name, request.Rating, request.Comment), ct);
             await unitOfWork.SaveChangesAsync(ct);
             await engagement.RecalculateRatingAsync(businessId, ct);
         }, ct);
@@ -104,6 +110,17 @@ public sealed class EngagementService(
 
         var (p, s) = Paging.Normalize(page, pageSize);
         return await engagement.GetRatingsAsync(businessId, p, s, ct);
+    }
+
+    /// <summary>Queues an in-app message for the business owner (saved with the caller's next SaveChanges).</summary>
+    private async Task NotifyOwnerAsync(Business business, string actorId, Func<User, string, string, Notification> build, CancellationToken ct)
+    {
+        if (business.OwnerUserId == actorId) return;
+
+        var owner = await users.GetByIdAsync(business.OwnerUserId, ct);
+        var actor = await users.GetByIdAsync(actorId, ct);
+        if (owner is null || actor is null) return;
+        notifications.Add(build(owner, actor.DisplayName, business.Name));
     }
 
     private async Task<BusinessEngagementDto> MutateAsync(

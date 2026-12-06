@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -8,11 +8,14 @@ import * as endpoints from '@/api/endpoints';
 import { request } from '@/api/client';
 import type { AppNotification, AuthResponse, Claim } from '@/api/types';
 import { ImageGallery } from '@/components/ImageGallery';
+import { ToastHost } from '@/components/Toast';
 import ClaimsScreen from '@/app/(tabs)/claims';
 import NotificationsScreen from '@/app/notifications';
 import RegisterScreen from '@/app/register';
 import { useAuth } from '@/store/auth';
+import { useToasts } from '@/store/toast';
 import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 import { uploadFiles } from '@/utils/upload';
 import { isUsername } from '@/utils/validation';
 
@@ -31,54 +34,55 @@ afterEach(() => {
   useAuth.setState({ user: null, accessToken: null, refreshToken: null });
 });
 
-describe('alert (cross-platform)', () => {
-  it('uses the native Alert on devices', () => {
+describe('alert (in-app)', () => {
+  beforeEach(() => useToasts.setState({ toasts: [], dialog: null }));
+
+  it('shows a plain message as a toast, never a native alert', () => {
     const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    alert('Title', 'Message');
-    expect(spy).toHaveBeenCalledWith('Title', 'Message', undefined);
+    alert('Saved');
+    expect(spy).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts).toEqual([expect.objectContaining({ tone: 'info', message: 'Saved' })]);
   });
 
-  describe('on web', () => {
-    const originalConfirm = globalThis.confirm;
-    const originalAlert = globalThis.alert;
-    beforeEach(() => {
-      jest.replaceProperty(Platform, 'OS', 'web');
-    });
-    afterEach(() => {
-      globalThis.confirm = originalConfirm;
-      globalThis.alert = originalAlert;
-    });
+  it('uses the title as a heading when there is also a message', () => {
+    alert('Title', 'Message');
+    expect(useToasts.getState().toasts[0]).toEqual(expect.objectContaining({ title: 'Title', message: 'Message' }));
+  });
 
-    it('runs the confirming button when the browser confirm is accepted', () => {
-      globalThis.confirm = jest.fn(() => true);
-      const ok = jest.fn();
-      const cancel = jest.fn();
-      alert('Sign out', 'Sure?', [
-        { text: 'Cancel', style: 'cancel', onPress: cancel },
-        { text: 'Sign out', style: 'destructive', onPress: ok },
-      ]);
-      expect(globalThis.confirm).toHaveBeenCalledWith('Sign out\n\nSure?');
-      expect(ok).toHaveBeenCalledTimes(1);
-      expect(cancel).not.toHaveBeenCalled();
-    });
+  it('opens a confirmation dialog when there are several buttons', () => {
+    const ok = jest.fn();
+    alert('Sign out', 'Sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: ok },
+    ]);
+    expect(useToasts.getState().toasts).toEqual([]);
+    expect(useToasts.getState().dialog).toEqual(expect.objectContaining({ title: 'Sign out', message: 'Sure?' }));
+    expect(ok).not.toHaveBeenCalled();
+  });
 
-    it('runs the cancel button when the browser confirm is dismissed', () => {
-      globalThis.confirm = jest.fn(() => false);
-      const ok = jest.fn();
-      const cancel = jest.fn();
-      alert('Sign out', undefined, [
-        { text: 'Cancel', style: 'cancel', onPress: cancel },
-        { text: 'Sign out', onPress: ok },
-      ]);
-      expect(ok).not.toHaveBeenCalled();
-      expect(cancel).toHaveBeenCalledTimes(1);
-    });
+  it('renders toasts and runs the toast action', async () => {
+    const onPress = jest.fn();
+    toast.success('Profile saved.');
+    toast.info('Sign in first', { action: { label: 'Sign in', onPress } });
+    await render(<ToastHost />);
 
-    it('shows a plain message without buttons', () => {
-      globalThis.alert = jest.fn();
-      alert('Saved');
-      expect(globalThis.alert).toHaveBeenCalledWith('Saved');
-    });
+    expect(screen.getByText('Profile saved.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('toast-action'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Sign in first')).toBeNull();
+  });
+
+  it('runs the chosen dialog button and closes the dialog', async () => {
+    const ok = jest.fn();
+    alert('Delete', 'Really?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: ok },
+    ]);
+    await render(<ToastHost />);
+
+    await fireEvent.press(screen.getByTestId('dialog-destructive-Delete'));
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(useToasts.getState().dialog).toBeNull();
   });
 });
 

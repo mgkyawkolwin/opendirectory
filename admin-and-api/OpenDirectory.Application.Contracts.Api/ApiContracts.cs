@@ -246,6 +246,18 @@ public sealed record NotificationDto(
 
 public sealed record UnreadCountDto(int Count);
 
+/// <summary>Contact form sent from the mobile app (requires sign-in so the reply can reach the user's inbox).</summary>
+public sealed record SubmitSupportRequest
+{
+    public string? Title { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string? Phone { get; init; }
+    public string? Email { get; init; }
+    public string Message { get; init; } = string.Empty;
+}
+
+public sealed record SupportMessageSubmittedDto(string Id, DateTime CreatedAt);
+
 public sealed record ClaimDto(
     string Id,
     string BusinessId,
@@ -261,11 +273,19 @@ public sealed record ClaimDto(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     DateTime? ReviewedAt,
-    int RowVersion);
+    int RowVersion,
+    string? LegalName = null,
+    string? ContactPhone = null,
+    string? ContactEmail = null,
+    /// <summary>True when an open claim by the same user already existed, so no new claim was made.</summary>
+    bool AlreadyExisted = false);
 
 public sealed record UpdateClaimRequest
 {
     public string? Notes { get; init; }
+    public string? LegalName { get; init; }
+    public string? ContactPhone { get; init; }
+    public string? ContactEmail { get; init; }
     public List<string>? DocumentUrls { get; init; }
     public int RowVersion { get; init; }
 }

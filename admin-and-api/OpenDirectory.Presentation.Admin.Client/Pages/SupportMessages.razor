@@ -1,0 +1,107 @@
+@page "/support-messages"
+@inject ISupportMessagesApi Api
+@inject IDialogService Dialogs
+
+<PageTitle>Support Messages · Open Business Directory</PageTitle>
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-4">
+    <PageHeading Title="Support Messages" Subtitle="Contact-form messages sent by users from the mobile app" />
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" Variant="Variant.Outlined">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="d-flex flex-wrap align-center obd-table-toolbar" style="width:100%;gap:12px">
+        <div style="flex:1 1 260px;min-width:220px"><MudTextField T="string" @bind-Value="_search" Placeholder="Search by name, subject or email" Immediate="true" DebounceInterval="400"
+                      OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" /></div>
+        <div style="width:170px"><MudSelect T="string" Value="_status" ValueChanged="OnStatusChanged" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelectItem Value="@("all")">All</MudSelectItem>
+            <MudSelectItem Value="@("Unread")">Unread</MudSelectItem>
+            <MudSelectItem Value="@("Read")">Read</MudSelectItem>
+            <MudSelectItem Value="@("Replied")">Replied</MudSelectItem>
+        </MudSelect></div>
+        <MudSpacer />
+        <MudTooltip Text="Reload"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" aria-label="Reload" /></MudTooltip>
+    </div>
+</MudPaper>
+
+<MudTable T="SupportMessageSummaryDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+          RowClass="obd-clickable" OnRowClick="args => OpenAsync(args.Item!)">
+    <HeaderContent>
+        <MudTh>From</MudTh>
+        <MudTh>Subject</MudTh>
+        <MudTh>Contact</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Received</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="m">
+        <MudTd DataLabel="From">
+            <div>@m.Name</div>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">Account: @m.UserDisplayName</MudText>
+        </MudTd>
+        <MudTd DataLabel="Subject">@(string.IsNullOrWhiteSpace(m.Title) ? "—" : m.Title)</MudTd>
+        <MudTd DataLabel="Contact">@(string.IsNullOrWhiteSpace(m.Email) ? "—" : m.Email)</MudTd>
+        <MudTd DataLabel="Status"><StatusChip Status="@m.Status" /></MudTd>
+        <MudTd DataLabel="Received">@Format.Relative(m.CreatedAt)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="pa-6 mud-text-secondary">No support messages match the current filters.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText Class="pa-6 mud-text-secondary">Loading…</MudText>
+    </LoadingContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 10, 20, 50, 100 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<SupportMessageSummaryDto> _table = default!;
+    private string _search = string.Empty;
+    private string _status = "all";
+    private string? _error;
+
+    private async Task<TableData<SupportMessageSummaryDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        try
+        {
+            _error = null;
+            var result = await Api.ListAsync(_search,
+                Enum.TryParse<SupportMessageStatus>(_status, out var status) ? status : null,
+                state.Page + 1, state.PageSize, ct);
+            return new TableData<SupportMessageSummaryDto> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (OperationCanceledException)
+        {
+            return new TableData<SupportMessageSummaryDto> { Items = [], TotalItems = 0 };
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Display;
+            return new TableData<SupportMessageSummaryDto> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private Task ReloadAsync() => _table.ReloadServerData();
+
+    private Task OnStatusChanged(string value)
+    {
+        _status = value;
+        return ReloadAsync();
+    }
+
+    private async Task OpenAsync(SupportMessageSummaryDto message)
+    {
+        var dialog = await Dialogs.ShowAsync<SupportMessageDialog>("Support message",
+            new DialogParameters<SupportMessageDialog> { { x => x.MessageId, message.Id } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+        await dialog.Result;
+
+        // Opening the dialog marks the message as read, so the list is refreshed whatever the admin did next.
+        await ReloadAsync();
+    }
+}

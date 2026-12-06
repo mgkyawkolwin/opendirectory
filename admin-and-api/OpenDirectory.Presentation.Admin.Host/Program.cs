@@ -52,8 +52,9 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+// app.UseBlazorFrameworkFiles();
+// app.UseStaticFiles();
+app.MapStaticAssets();
 
 app.UseRateLimiter();
 app.UseAuthentication();

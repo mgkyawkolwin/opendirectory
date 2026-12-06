@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { AppText } from '@/components/AppText';
 import { useUnreadCount } from '@/hooks/useNotifications';
 import { useTheme } from '@/theme';
 
@@ -17,7 +16,7 @@ const icons: Record<string, [IconName, IconName]> = {
   profile: ['person', 'person-outline'],
 };
 
-/** Bell (in-app messages, with an unread badge) shown to the left of the settings icon. */
+/** Bell (in-app messages, with a red dot while there are unread ones) shown to the left of the settings icon. */
 function HeaderActions() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -26,6 +25,15 @@ function HeaderActions() {
   return (
     <View style={styles.actions}>
       <Pressable
+        testID="open-support"
+        accessibilityRole="button"
+        accessibilityLabel={t('titles.support')}
+        hitSlop={8}
+        onPress={() => router.push('/support')}
+      >
+        <Ionicons name="headset-outline" size={24} color={colors.text} />
+      </Pressable>
+      <Pressable
         testID="open-notifications"
         accessibilityRole="button"
         accessibilityLabel={t('notifications.bell')}
@@ -33,13 +41,7 @@ function HeaderActions() {
         onPress={() => router.push('/notifications')}
       >
         <Ionicons name="notifications-outline" size={24} color={colors.text} />
-        {unread > 0 ? (
-          <View testID="notifications-badge" style={[styles.badge, { backgroundColor: colors.danger }]}>
-            <AppText variant="caption" style={styles.badgeText}>
-              {unread > 99 ? '99+' : String(unread)}
-            </AppText>
-          </View>
-        ) : null}
+        {unread > 0 ? <View testID="notifications-dot" style={[styles.dot, { backgroundColor: colors.danger, borderColor: colors.surface }]} /> : null}
       </Pressable>
       <Pressable
         testID="open-settings"
@@ -56,18 +58,7 @@ function HeaderActions() {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 18, marginRight: 16 },
-  badge: {
-    position: 'absolute',
-    top: -6,
-    right: -8,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { color: '#FFFFFF', fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
 });
 
 export default function TabsLayout() {

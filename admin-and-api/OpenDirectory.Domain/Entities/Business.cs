@@ -47,6 +47,10 @@ public class BusinessClaim : BaseEntity
     public User? User { get; set; }
     public ClaimStatus Status { get; set; } = ClaimStatus.Pending;
     public string? Notes { get; set; }
+    /// <summary>Optional: the owner's legal name as it appears on the registration documents.</summary>
+    public string? LegalName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
     public List<string> DocumentUrls { get; set; } = [];
     public string? ReviewNote { get; set; }
     public DateTime? ReviewedAt { get; set; }

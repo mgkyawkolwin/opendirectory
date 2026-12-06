@@ -100,15 +100,14 @@ public static class DataSeeder
             ("TW", "Taiwan", "ထိုင်ဝမ်")
         };
 
-        var categoriesByName = await db.Categories
-            .ToDictionaryAsync(c => c.NameEn, StringComparer.OrdinalIgnoreCase, ct);
-        var countriesByCode = await db.Countries
-            .ToDictionaryAsync(c => c.Code, StringComparer.OrdinalIgnoreCase, ct);
+        // Seeds fill an empty table only. Once admins manage these lists, a deleted default must not come back on restart.
+        var seedCategories = !await db.Categories.AnyAsync(ct);
+        var seedCountries = !await db.Countries.AnyAsync(ct);
 
         var addedCategories = 0;
         foreach (var seed in categorySeeds)
         {
-            if (categoriesByName.ContainsKey(seed.NameEn))
+            if (!seedCategories)
                 continue;
 
             db.Categories.Add(new Category
@@ -125,7 +124,7 @@ public static class DataSeeder
         var addedCountries = 0;
         foreach (var seed in countrySeeds)
         {
-            if (countriesByCode.ContainsKey(seed.Code))
+            if (!seedCountries)
                 continue;
 
             db.Countries.Add(new Country

@@ -92,6 +92,12 @@ app.MapControllers();
 app.MapHealthChecks("/health", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 
+// Root: reports the API version from <Version> in OpenDirectory.Presentation.Api.csproj.
+app.MapGet("/", () => Results.Json(new Dictionary<string, string>
+{
+    ["Version"] = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "unknown"
+}));
+
 if (!app.Environment.IsEnvironment("Testing"))
     await DataSeeder.SeedAsync(app.Services);
 

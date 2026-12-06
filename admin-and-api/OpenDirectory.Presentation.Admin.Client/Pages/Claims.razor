@@ -35,6 +35,8 @@
     <HeaderContent>
         <MudTh>Business</MudTh>
         <MudTh>Claimant</MudTh>
+        <MudTh>Legal name</MudTh>
+        <MudTh>Contact</MudTh>
         <MudTh>Documents</MudTh>
         <MudTh>Status</MudTh>
         <MudTh>Submitted</MudTh>
@@ -44,6 +46,11 @@
         <MudTd DataLabel="Claimant">
             <div>@c.UserDisplayName</div>
             <MudText Class="mud-text-secondary" Typo="Typo.caption">@c.UserEmail</MudText>
+        </MudTd>
+        <MudTd DataLabel="Legal name">@(string.IsNullOrWhiteSpace(c.LegalName) ? "—" : c.LegalName)</MudTd>
+        <MudTd DataLabel="Contact">
+            <div>@(string.IsNullOrWhiteSpace(c.ContactPhone) ? "—" : c.ContactPhone)</div>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">@(string.IsNullOrWhiteSpace(c.ContactEmail) ? string.Empty : c.ContactEmail)</MudText>
         </MudTd>
         <MudTd DataLabel="Documents">@c.DocumentUrls.Count</MudTd>
         <MudTd DataLabel="Status"><StatusChip Status="@c.Status" /></MudTd>

@@ -27,6 +27,21 @@
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
             }
 
+            <MudGrid Spacing="2" Class="mb-3">
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Legal name</MudText>
+                    <MudText>@Value(_claim.LegalName)</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Phone</MudText>
+                    <MudText>@Value(_claim.ContactPhone)</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Email</MudText>
+                    <MudText Style="word-break:break-all">@Value(_claim.ContactEmail)</MudText>
+                </MudItem>
+            </MudGrid>
+
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Notes from the claimant</MudText>
             <MudText Class="mb-3" Style="white-space:pre-wrap">@(string.IsNullOrWhiteSpace(_claim.Notes) ? "—" : _claim.Notes)</MudText>
 
@@ -105,6 +120,8 @@
             _loading = false;
         }
     }
+
+    private static string Value(string? text) => string.IsNullOrWhiteSpace(text) ? "—" : text;
 
     private static bool IsPdf(string url) => url.Split('?')[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
 

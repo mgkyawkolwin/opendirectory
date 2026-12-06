@@ -13,6 +13,7 @@ public static class ErrorCodes
     public const string ClaimNotFound = "CLAIM_NOT_FOUND";
     public const string ClaimNotEditable = "CLAIM_NOT_EDITABLE";
     public const string NotificationNotFound = "NOTIFICATION_NOT_FOUND";
+    public const string SupportMessageNotFound = "SUPPORT_MESSAGE_NOT_FOUND";
     public const string AlreadyOwner = "ALREADY_OWNER";
     public const string InvalidCredentials = "INVALID_CREDENTIALS";
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
@@ -25,6 +26,11 @@ public static class ErrorCodes
     public const string BusinessNotFound = "BUSINESS_NOT_FOUND";
     public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
     public const string CountryNotFound = "COUNTRY_NOT_FOUND";
+    public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
+    public const string CategoryInUse = "CATEGORY_IN_USE";
+    public const string CountryCodeTaken = "COUNTRY_CODE_TAKEN";
+    public const string CountryInUse = "COUNTRY_IN_USE";
+    public const string CountryCodeLocked = "COUNTRY_CODE_LOCKED";
     public const string NotOwner = "NOT_OWNER";
     public const string AdminRequired = "ADMIN_REQUIRED";
     public const string BusinessNotApproved = "BUSINESS_NOT_APPROVED";

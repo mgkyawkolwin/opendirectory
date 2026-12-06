@@ -138,6 +138,9 @@ internal sealed class BusinessClaimConfiguration() : BaseConfiguration<BusinessC
     {
         b.Property(e => e.Status).HasMaxLength(20);
         b.Property(e => e.Notes).HasMaxLength(4000);
+        b.Property(e => e.LegalName).HasMaxLength(200);
+        b.Property(e => e.ContactPhone).HasMaxLength(50);
+        b.Property(e => e.ContactEmail).HasMaxLength(256);
         b.Property(e => e.ReviewNote).HasMaxLength(2000);
         b.Property(e => e.ReviewedAt).HasPrecision(6);
         b.Property(e => e.DocumentUrls)
@@ -164,9 +167,38 @@ internal sealed class NotificationConfiguration() : BaseConfiguration<Notificati
         b.Property(e => e.Type).HasMaxLength(40);
         b.Property(e => e.Title).HasMaxLength(200).IsRequired();
         b.Property(e => e.Message).HasMaxLength(2000).IsRequired();
+        b.Property(e => e.ActorName).HasMaxLength(200);
+        b.Property(e => e.SubjectName).HasMaxLength(200);
         b.Property(e => e.Reason).HasMaxLength(1000);
         b.HasIndex(e => new { e.UserId, e.CreatedAt });
         b.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SupportMessageConfiguration() : BaseConfiguration<SupportMessage>
+{
+    protected override void ConfigureEntity(EntityTypeBuilder<SupportMessage> b)
+    {
+        b.Property(e => e.Title).HasMaxLength(200);
+        b.Property(e => e.Name).HasMaxLength(100).IsRequired();
+        b.Property(e => e.Phone).HasMaxLength(50);
+        b.Property(e => e.Email).HasMaxLength(256);
+        b.Property(e => e.Message).HasMaxLength(2000).IsRequired();
+        b.Property(e => e.Status).HasMaxLength(20);
+        b.Property(e => e.ReadAt).HasPrecision(6);
+        b.HasIndex(e => new { e.Status, e.CreatedAt });
+        b.HasIndex(e => new { e.UserId, e.CreatedAt });
+        b.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SupportReplyConfiguration() : BaseConfiguration<SupportReply>
+{
+    protected override void ConfigureEntity(EntityTypeBuilder<SupportReply> b)
+    {
+        b.Property(e => e.Message).HasMaxLength(2000).IsRequired();
+        b.HasIndex(e => new { e.SupportMessageId, e.CreatedAt });
+        b.HasOne(e => e.SupportMessage).WithMany().HasForeignKey(e => e.SupportMessageId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

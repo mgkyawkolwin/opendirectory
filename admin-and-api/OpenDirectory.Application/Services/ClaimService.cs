@@ -14,6 +14,8 @@ namespace OpenDirectory.Application.Services;
 public sealed class ClaimService(
     IClaimRepository claims,
     IBusinessRepository businesses,
+    IUserRepository users,
+    INotificationRepository notifications,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IObjectStorageUrlSigner urlSigner,
@@ -29,17 +31,27 @@ public sealed class ClaimService(
         if (business.OwnerUserId == userId)
             throw new BusinessRuleException(ErrorCodes.AlreadyOwner, "You already own this business.");
 
-        // One open claim per user and business: asking again simply returns it.
+        // One open claim per user and business: asking again simply returns it (flagged so the app can tell the user).
         var claim = await claims.FindPendingAsync(businessId, userId, ct);
         if (claim is null)
         {
             claim = new BusinessClaim { BusinessId = businessId, UserId = userId };
             claims.Add(claim);
+
+            // Confirm to the claimant and let the current owner know someone wants the listing.
+            if (await users.GetByIdAsync(userId, ct) is { } claimant)
+            {
+                notifications.Add(NotificationFactory.ClaimSubmitted(claimant, business.Name));
+                if (await users.GetByIdAsync(business.OwnerUserId, ct) is { } owner)
+                    notifications.Add(NotificationFactory.ClaimReceived(owner, claimant.DisplayName, business.Name));
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
             logger.LogInformation("Claim {ClaimId} opened on business {BusinessId} by {UserId}", claim.Id, businessId, userId);
+            return await LoadDtoAsync(claim.Id, ct);
         }
 
-        return await LoadDtoAsync(claim.Id, ct);
+        return (await LoadDtoAsync(claim.Id, ct)) with { AlreadyExisted = true };
     }
 
     public Task<PagedResult<ClaimDto>> GetMineAsync(ClaimListRequest request, CancellationToken ct)
@@ -80,6 +92,9 @@ public sealed class ClaimService(
             throw new BusinessRuleException(ErrorCodes.ClaimNotEditable, "This claim has already been reviewed.");
 
         claim.Notes = request.Notes.NullIfBlank();
+        claim.LegalName = request.LegalName.NullIfBlank();
+        claim.ContactPhone = request.ContactPhone.NullIfBlank();
+        claim.ContactEmail = request.ContactEmail.NullIfBlank();
         claim.DocumentUrls = request.DocumentUrls ?? [];
         unitOfWork.SetExpectedRowVersion(claim, request.RowVersion);
         await unitOfWork.SaveChangesAsync(ct);

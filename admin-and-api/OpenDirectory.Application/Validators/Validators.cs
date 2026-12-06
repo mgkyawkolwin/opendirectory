@@ -98,8 +98,10 @@ public sealed class UpdateClaimRequestValidator : AbstractValidator<UpdateClaimR
     public UpdateClaimRequestValidator()
     {
         RuleFor(x => x.Notes).MaximumLength(4000);
-        RuleFor(x => x.DocumentUrls)
-            .Must(urls => urls is null || urls.Count <= 10).WithMessage("A claim can contain up to 10 documents.");
+        RuleFor(x => x.LegalName).MaximumLength(200);
+        RuleFor(x => x.ContactPhone).MaximumLength(50);
+        RuleFor(x => x.ContactEmail).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.ContactEmail));
+        RuleFor(x => x.DocumentUrls)            .Must(urls => urls is null || urls.Count <= 10).WithMessage("A claim can contain up to 10 documents.");
         RuleForEach(x => x.DocumentUrls).MaximumLength(500);
         RuleFor(x => x.RowVersion).GreaterThan(0);
     }
@@ -221,4 +223,47 @@ public sealed class AdminReviewClaimRequestValidator : AbstractValidator<AdminRe
 public sealed class AdminResetPasswordRequestValidator : AbstractValidator<AdminResetPasswordRequest>
 {
     public AdminResetPasswordRequestValidator() => RuleFor(x => x.NewPassword).Password();
+}
+
+public sealed class AdminCategoryUpsertRequestValidator : AbstractValidator<AdminCategoryUpsertRequest>
+{
+    public AdminCategoryUpsertRequestValidator()
+    {
+        RuleFor(x => x.NameEn).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("English name is required.").MaximumLength(100);
+        RuleFor(x => x.NameMy).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Burmese name is required.").MaximumLength(100);
+        RuleFor(x => x.Icon).MaximumLength(50);
+        RuleFor(x => x.SortOrder).InclusiveBetween(0, 100000);
+        RuleFor(x => x.RowVersion).GreaterThanOrEqualTo(0);
+    }
+}
+
+public sealed class AdminCountryUpsertRequestValidator : AbstractValidator<AdminCountryUpsertRequest>
+{
+    public AdminCountryUpsertRequestValidator()
+    {
+        RuleFor(x => x.Code).Matches("^[A-Za-z]{2}$").WithMessage("Country code must be two letters, for example MM.");
+        RuleFor(x => x.NameEn).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("English name is required.").MaximumLength(100);
+        RuleFor(x => x.NameMy).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Burmese name is required.").MaximumLength(100);
+        RuleFor(x => x.RowVersion).GreaterThanOrEqualTo(0);
+    }
+}
+
+public sealed class SubmitSupportRequestValidator : AbstractValidator<SubmitSupportRequest>
+{
+    public SubmitSupportRequestValidator()
+    {
+        RuleFor(x => x.Title).MaximumLength(200);
+        RuleFor(x => x.Name).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Enter your name.").MaximumLength(100);
+        RuleFor(x => x.Phone).MaximumLength(50);
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Message).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Enter your message.").MaximumLength(2000);
+    }
+}
+
+public sealed class AdminReplySupportRequestValidator : AbstractValidator<AdminReplySupportRequest>
+{
+    public AdminReplySupportRequestValidator()
+    {
+        RuleFor(x => x.Message).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Reply cannot be empty.").MaximumLength(1000);
+    }
 }

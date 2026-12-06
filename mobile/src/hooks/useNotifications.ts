@@ -3,6 +3,9 @@ import { notificationApi } from '@/api/endpoints';
 import type { AppNotification, PagedResult } from '@/api/types';
 import { useAuth } from '@/store/auth';
 
+/** How often new messages are looked for while the app is open. */
+export const POLL_MS = 5_000;
+
 export const notificationKeys = {
   list: ['notifications'] as const,
   unread: ['notifications', 'unread'] as const,
@@ -17,22 +20,23 @@ export function useNotifications(enabled = true) {
     queryFn: ({ pageParam }) => notificationApi.list(pageParam),
     getNextPageParam: (last: PagedResult<AppNotification>) => (last.hasMore ? last.page + 1 : undefined),
     enabled,
-    // Always show the latest messages when the screen is opened.
+    // Always show the latest messages when the screen is opened, and pick up new ones while it stays open.
     staleTime: 0,
+    refetchInterval: POLL_MS,
   });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   return { ...query, items };
 }
 
-/** Number of unread messages for the bell badge. Refreshed regularly while the app is open. */
+/** Whether there are unread messages (drives the red dot on the bell). Polled every few seconds. */
 export function useUnreadCount() {
   const signedIn = useAuth((s) => s.user !== null);
   const query = useQuery({
     queryKey: notificationKeys.unread,
     queryFn: () => notificationApi.unreadCount(),
     enabled: signedIn,
-    staleTime: 15_000,
-    refetchInterval: 60_000,
+    staleTime: 0,
+    refetchInterval: POLL_MS,
   });
   return signedIn ? (query.data?.count ?? 0) : 0;
 }

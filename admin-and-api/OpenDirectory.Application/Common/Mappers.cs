@@ -17,8 +17,19 @@ internal static class Mappers
             signer?.SignReadUrl(u.IdFrontImageUrl) ?? u.IdFrontImageUrl, signer?.SignReadUrl(u.IdBackImageUrl) ?? u.IdBackImageUrl,
             u.State, u.City, u.CountryCode, u.UpdatedAt);
 
-    public static NotificationDto ToDto(this Notification n) =>
-        new(n.Id, n.Type.ToString(), n.Title, n.Message, n.Reason, n.IsRead, n.CreatedAt);
+    public static NotificationDto ToDto(this Notification n, string? language)
+    {
+        var (title, message) = NotificationTexts.Render(n, language);
+        return new(n.Id, n.Type.ToString(), title, message, n.Reason, n.IsRead, n.CreatedAt);
+    }
+
+    public static SupportMessageSummaryDto ToSummaryDto(this SupportMessage m) =>
+        new(m.Id, m.UserId, m.User?.DisplayName ?? string.Empty, m.Title, m.Name, m.Email, m.Status.ToString(), m.CreatedAt, m.ReadAt);
+
+    public static SupportMessageDetailDto ToDetailDto(this SupportMessage m, IEnumerable<SupportReply> replies) =>
+        new(m.Id, m.UserId, m.User?.DisplayName ?? string.Empty, m.User?.Email ?? string.Empty, m.Title, m.Name, m.Phone, m.Email,
+            m.Message, m.Status.ToString(), m.CreatedAt, m.ReadAt,
+            replies.Select(r => new SupportReplyDto(r.Id, r.Message, r.CreatedAt)).ToList());
 
     public static string? NormalizeCountryCode(this string? value) => value.NullIfBlank()?.ToUpperInvariant();
 

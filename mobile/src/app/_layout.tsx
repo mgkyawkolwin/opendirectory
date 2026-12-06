@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useSyncMe } from '@/hooks/useHelpers';
+import { ToastHost } from '@/components/Toast';
 import { syncLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
@@ -48,6 +49,7 @@ function ThemedStack() {
         <Stack.Screen name="claim/[id]" options={{ title: t('titles.claim') }} />
         <Stack.Screen name="notifications" options={{ title: t('titles.notifications') }} />
         <Stack.Screen name="notification/[id]" options={{ title: t('titles.notification') }} />
+        <Stack.Screen name="support" options={{ title: t('titles.support') }} />
       </Stack>
     </>
   );
@@ -78,6 +80,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemedStack />
+        <ToastHost />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

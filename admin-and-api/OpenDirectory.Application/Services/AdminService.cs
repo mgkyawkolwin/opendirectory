@@ -119,7 +119,7 @@ public sealed class AdminService(
         var user = await LoadUserAsync(id, ct);
         user.VerificationStatus = request.Status;
         user.VerificationNote = request.Note.NullIfBlank();
-        notifications.Add(VerificationNotification(user, request.Status));
+        notifications.Add(NotificationFactory.Verification(user, request.Status));
 
         unitOfWork.SetExpectedRowVersion(user, request.RowVersion);
         await unitOfWork.SaveChangesAsync(ct);
@@ -156,11 +156,14 @@ public sealed class AdminService(
         claim.ReviewedAt = now;
         unitOfWork.SetExpectedRowVersion(claim, request.RowVersion);
 
+        var claimBusiness = await businesses.GetByIdAsync(claim.BusinessId, ct)
+            ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business not found.");
+        if (await users.GetByIdAsync(claim.UserId, ct) is { } claimant)
+            notifications.Add(NotificationFactory.ClaimDecision(claimant, claimBusiness.Name, request.Status == ClaimStatus.Approved, claim.ReviewNote));
+
         if (request.Status == ClaimStatus.Approved)
         {
-            var business = await businesses.GetByIdAsync(claim.BusinessId, ct)
-                ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business not found.");
-            business.OwnerUserId = claim.UserId;
+            claimBusiness.OwnerUserId = claim.UserId;
 
             // Only one claimant can win; the other open claims on the same listing are closed.
             foreach (var other in await claims.GetPendingForBusinessAsync(claim.BusinessId, ct))
@@ -169,6 +172,8 @@ public sealed class AdminService(
                 other.Status = ClaimStatus.Rejected;
                 other.ReviewNote = "Another claim for this business was approved.";
                 other.ReviewedAt = now;
+                if (await users.GetByIdAsync(other.UserId, ct) is { } loser)
+                    notifications.Add(NotificationFactory.ClaimDecision(loser, claimBusiness.Name, false, other.ReviewNote));
             }
         }
 
@@ -202,6 +207,12 @@ public sealed class AdminService(
             ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business not found.");
         business.Status = request.Status;
 
+        // Tell the owner about the decision (an admin editing their own listing needs no message).
+        if (business.OwnerUserId != adminId
+            && await users.GetByIdAsync(business.OwnerUserId, ct) is { } owner
+            && NotificationFactory.BusinessStatusChanged(owner, business.Name, request.Status) is { } message)
+            notifications.Add(message);
+
         unitOfWork.SetExpectedRowVersion(business, request.RowVersion);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Admin {AdminId} set business {BusinessId} to {Status}", adminId, id, request.Status);
@@ -221,33 +232,6 @@ public sealed class AdminService(
             Search = query.Search.NullIfBlank(),
             Platform = query.Platform.NullIfBlank()
         }, ct);
-    }
-
-    /// <summary>The in-app message that tells the user how their verification request was decided.</summary>
-    private static Notification VerificationNotification(User user, VerificationStatus status)
-    {
-        var burmese = user.PreferredLanguage == "my";
-        return status == VerificationStatus.Verified
-            ? new Notification
-            {
-                UserId = user.Id,
-                Type = NotificationType.VerificationApproved,
-                Title = burmese ? "အကောင့် အတည်ပြုပြီးပါပြီ" : "Account verified",
-                Message = burmese
-                    ? "သင့်အကောင့်ကို အတည်ပြုပြီးဖြစ်ပါသည်။"
-                    : "Your verification request was approved. Your account is now verified.",
-                Reason = user.VerificationNote
-            }
-            : new Notification
-            {
-                UserId = user.Id,
-                Type = NotificationType.VerificationRejected,
-                Title = burmese ? "အတည်ပြုရန် တောင်းဆိုမှု ပယ်ချခံရပါသည်" : "Verification request rejected",
-                Message = burmese
-                    ? "သင့်အကောင့် အတည်ပြုရန် တောင်းဆိုမှုကို ပယ်ချလိုက်ပါသည်။ အချက်အလက်များကို စစ်ဆေးပြီး ပြန်လည်တင်သွင်းနိုင်ပါသည်။"
-                    : "Your verification request was rejected. You can review your details and submit a new request.",
-                Reason = user.VerificationNote
-            };
     }
 
     private async Task<User> LoadUserAsync(string id, CancellationToken ct) =>

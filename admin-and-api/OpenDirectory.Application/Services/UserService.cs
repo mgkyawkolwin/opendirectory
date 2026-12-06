@@ -11,6 +11,7 @@ namespace OpenDirectory.Application.Services;
 
 public sealed class UserService(
     IUserRepository users,
+    INotificationRepository notifications,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IObjectStorageUrlSigner urlSigner,
@@ -68,6 +69,7 @@ public sealed class UserService(
         user.IdBackImageUrl = request.IdBackImageUrl;
         user.VerificationStatus = VerificationStatus.Pending;
         user.VerificationNote = null;
+        notifications.Add(NotificationFactory.VerificationSubmitted(user));
         await unitOfWork.SaveChangesAsync(ct);
 
         logger.LogInformation("Verification requested {UserId}", user.Id);

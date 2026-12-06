@@ -16,6 +16,7 @@ public sealed class FakeCurrentUser : ICurrentUser
 {
     public string? UserId { get; set; }
     public bool IsAdmin { get; set; }
+    public string? Language { get; set; }
     public bool IsAuthenticated => !string.IsNullOrEmpty(UserId);
 
     public void Set(User? user)

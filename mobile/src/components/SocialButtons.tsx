@@ -8,13 +8,18 @@ import { spacing } from '@/theme';
 import { errorMessage } from '@/utils/errors';
 import { SocialAuthCancelled, SocialAuthNotConfigured, useSocialSignIn } from '@/hooks/useSocialSignIn';
 import type { SocialProvider } from '@/api/types';
-import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 
 /** Navigates away from the auth screens after a successful sign-in/registration. */
 export function leaveAuthFlow() {
   if (router.canDismiss()) router.dismissAll();
   else if (router.canGoBack()) router.back();
   else router.replace('/');
+}
+
+/** Closes the auth screens after a successful sign-in and lands on the home tab. */
+export function goHomeAfterSignIn() {
+  router.dismissTo('/');
 }
 
 export function SocialButtons() {
@@ -24,13 +29,10 @@ export function SocialButtons() {
   const run = async (provider: SocialProvider) => {
     try {
       await signIn(provider);
-      leaveAuthFlow();
+      goHomeAfterSignIn();
     } catch (e) {
       if (e instanceof SocialAuthCancelled) return;
-      alert(
-        t('errors.title'),
-        e instanceof SocialAuthNotConfigured ? t('auth.socialNotConfigured') : errorMessage(e),
-      );
+      toast.error(e instanceof SocialAuthNotConfigured ? t('auth.socialNotConfigured') : errorMessage(e), { title: t('errors.title') });
     }
   };
 

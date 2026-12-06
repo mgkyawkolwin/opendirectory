@@ -29,11 +29,13 @@ builder.Services.AddHttpClient(HttpClientNames.Gateway, c => c.BaseAddress = bas
 // ---- Gateway clients ----------------------------------------------------------------------------------
 builder.Services.AddScoped<GatewayClient>();
 builder.Services.AddScoped<IDashboardApi, DashboardApi>();
+builder.Services.AddScoped<IAppInfoApi, AppInfoApi>();
 builder.Services.AddScoped<IUsersApi, UsersApi>();
 builder.Services.AddScoped<IBusinessesApi, BusinessesApi>();
 builder.Services.AddScoped<IClaimsApi, ClaimsApi>();
 builder.Services.AddScoped<ICatalogApi, CatalogApi>();
 builder.Services.AddScoped<IActivityApi, ActivityApi>();
+builder.Services.AddScoped<ISupportMessagesApi, SupportMessagesApi>();
 
 // ---- UI -----------------------------------------------------------------------------------------------
 builder.Services.AddSingleton<ThemeService>();

@@ -13,7 +13,7 @@ import { TextField } from '@/components/TextField';
 import { ME_SYNC_KEY } from '@/hooks/useHelpers';
 import { useAuth } from '@/store/auth';
 import { spacing } from '@/theme';
-import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 import { errorMessage, fieldError } from '@/utils/errors';
 import { blankToNull, isEmail } from '@/utils/validation';
 
@@ -94,7 +94,7 @@ export default function VerifyScreen() {
       });
       setUser(updated);
       void queryClient.invalidateQueries({ queryKey: ME_SYNC_KEY });
-      alert(t('verify.submitted'));
+      toast.success(t('verify.submitted'));
       router.back();
     } catch (e) {
       setErrors({ phone: fieldError(e, 'phone'), email: fieldError(e, 'email') });

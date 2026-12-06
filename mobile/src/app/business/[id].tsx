@@ -15,7 +15,7 @@ import { TextField } from '@/components/TextField';
 import { ApiError } from '@/api/errors';
 import { businessApi } from '@/api/endpoints';
 import type { BusinessDetail, Rating } from '@/api/types';
-import { useRequireAuth } from '@/hooks/useHelpers';
+import { promptLogin, useRequireAuth } from '@/hooks/useHelpers';
 import { useBusiness, useRateBusiness, useRatings, useToggleFavorite, useToggleLike } from '@/hooks/useBusinesses';
 import { useCreateClaim } from '@/hooks/useClaims';
 import { localizedName } from '@/i18n';
@@ -23,7 +23,7 @@ import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
 import { radius, spacing, useTheme } from '@/theme';
 import { errorMessage } from '@/utils/errors';
-import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
@@ -60,7 +60,7 @@ function RatingForm({ business }: { business: BusinessDetail }) {
     }
     setError(undefined);
     rate.mutate({ rating: value, comment: comment.trim() || null }, {
-      onSuccess: () => alert(t('business.ratingSaved')),
+      onSuccess: () => toast.success(t('business.ratingSaved')),
       onError: (e) => setError(errorMessage(e)),
     });
   };
@@ -122,10 +122,25 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
   const mapUrlValue = mapUrl(business);
 
   const claim = () => {
-    if (!requireAuth()) return;
+    if (!requireAuth(t('claims.loginRequired'))) return;
     createClaim.mutate(business.id, {
-      onSuccess: (c) => router.push({ pathname: '/claim/[id]', params: { id: c.id } }),
-      onError: (e) => alert(errorMessage(e)),
+      onSuccess: (c) => {
+        const open = () => router.push({ pathname: '/claim/[id]', params: { id: c.id } });
+        // An open claim already exists: tell the user instead of silently reopening it.
+        if (c.alreadyExisted) {
+          toast.info(t('claims.alreadySubmittedMessage'), {
+            title: t('claims.alreadySubmittedTitle'),
+            action: { label: t('claims.viewClaim'), onPress: open },
+          });
+          return;
+        }
+        open();
+      },
+      onError: (e) => {
+        // A session that is no longer valid reads as "not signed in", not as a missing claim.
+        if (e instanceof ApiError && e.status === 401) promptLogin(t, t('claims.loginRequired'));
+        else toast.error(errorMessage(e));
+      },
     });
   };
   const [mapImageUrl, setMapImageUrl] = useState<string | null>(null);

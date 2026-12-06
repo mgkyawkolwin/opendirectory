@@ -106,6 +106,57 @@ internal sealed class CatalogRepository(AppDbContext db) : ICatalogRepository
         db.Countries.AnyAsync(c => c.Code == code && c.IsActive, ct);
 }
 
+internal sealed class CatalogAdminRepository(AppDbContext db) : ICatalogAdminRepository
+{
+    public async Task<IReadOnlyList<AdminCategoryDto>> ListCategoriesAsync(CancellationToken ct) =>
+        await db.Categories.AsNoTracking()
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.NameEn)
+            .Select(c => new AdminCategoryDto(c.Id, c.NameEn, c.NameMy, c.Icon, c.SortOrder, c.IsActive, c.RowVersion, c.UpdatedAt))
+            .ToListAsync(ct);
+
+    public Task<Category?> GetCategoryAsync(string id, CancellationToken ct) =>
+        !IdGuard.IsValid(id)
+            ? Task.FromResult<Category?>(null)
+            : db.Categories.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<bool> CategoryNameTakenAsync(string nameEn, string? exceptId, CancellationToken ct)
+    {
+        var query = db.Categories.Where(c => c.NameEn == nameEn);
+        if (exceptId is not null) query = query.Where(c => c.Id != exceptId);
+        return query.AnyAsync(ct);
+    }
+
+    // Non-correlated checks only: Mongo cannot translate subqueries that reference the outer row.
+    public Task<bool> CategoryInUseAsync(string id, CancellationToken ct) =>
+        db.Businesses.AnyAsync(b => b.CategoryId == id, ct);
+
+    public void AddCategory(Category category) => db.Categories.Add(category);
+
+    public void RemoveCategory(Category category) => db.Categories.Remove(category);
+
+    public async Task<IReadOnlyList<AdminCountryDto>> ListCountriesAsync(CancellationToken ct) =>
+        await db.Countries.AsNoTracking()
+            .OrderBy(c => c.NameEn)
+            .Select(c => new AdminCountryDto(c.Id, c.Code, c.NameEn, c.NameMy, c.IsActive, c.RowVersion, c.UpdatedAt))
+            .ToListAsync(ct);
+
+    public Task<Country?> GetCountryAsync(string id, CancellationToken ct) =>
+        !IdGuard.IsValid(id)
+            ? Task.FromResult<Country?>(null)
+            : db.Countries.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<bool> CountryCodeTakenAsync(string code, CancellationToken ct) =>
+        db.Countries.AnyAsync(c => c.Code == code, ct);
+
+    public async Task<bool> CountryInUseAsync(string code, CancellationToken ct) =>
+        await db.Businesses.AnyAsync(b => b.CountryCode == code, ct)
+        || await db.Users.AnyAsync(u => u.CountryCode == code, ct);
+
+    public void AddCountry(Country country) => db.Countries.Add(country);
+
+    public void RemoveCountry(Country country) => db.Countries.Remove(country);
+}
+
 internal static class IdGuard
 {
     public static bool IsValid(string? value) => !string.IsNullOrWhiteSpace(value) && ObjectId.TryParse(value, out _);

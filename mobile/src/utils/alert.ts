@@ -1,25 +1,18 @@
-import { Alert, AlertButton, Platform } from 'react-native';
+import { useToasts } from '@/store/toast';
+import type { DialogButton } from '@/store/toast';
+import { toast } from './toast';
 
 /**
- * Cross-platform replacement for `Alert.alert`. React Native's Alert does nothing on web, so there
- * the browser's own alert / confirm dialogs are used: with several buttons the first non-cancel
- * button is the "OK" action and the cancel button (if any) is the "Cancel" action.
+ * In-app replacement for the native / browser alert (those are never used).
+ * - With two or more buttons it opens a confirmation dialog; the button with style "cancel" dismisses it.
+ * - Otherwise it shows a toast (use `toast.success` / `toast.error` directly when the tone matters).
  */
-export function alert(title: string, message?: string, buttons?: AlertButton[]): void {
-  if (Platform.OS !== 'web') {
-    Alert.alert(title, message, buttons);
+export function alert(title: string, message?: string, buttons?: DialogButton[]): void {
+  if (buttons && buttons.length > 1) {
+    useToasts.getState().openDialog({ title, message, buttons });
     return;
   }
 
-  const text = message ? `${title}\n\n${message}` : title;
-  if (!buttons || buttons.length <= 1) {
-    globalThis.alert(text);
-    buttons?.[0]?.onPress?.();
-    return;
-  }
-
-  const cancel = buttons.find((b) => b.style === 'cancel');
-  const confirmed = buttons.find((b) => b !== cancel);
-  if (globalThis.confirm(text)) confirmed?.onPress?.();
-  else cancel?.onPress?.();
+  toast.info(message ?? title, { title: message ? title : undefined });
+  void buttons?.[0]?.onPress?.();
 }

@@ -11,14 +11,14 @@ import { PagedList } from '@/components/PagedList';
 import { useMarkAllRead, useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/store/auth';
 import { spacing, useTheme } from '@/theme';
-import { notificationIcon } from '@/utils/status';
+import { notificationIcon, isRejection } from '@/utils/status';
 
 function NotificationRow({ item }: { item: AppNotification }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const icon = notificationIcon(item.type);
-  const tint = icon.tone === 'success' ? colors.success : colors.danger;
-  const soft = icon.tone === 'success' ? colors.successSoft : colors.dangerSoft;
+  const tint = icon.tone === 'success' ? colors.success : icon.tone === 'danger' ? colors.danger : colors.primary;
+  const soft = icon.tone === 'success' ? colors.successSoft : icon.tone === 'danger' ? colors.dangerSoft : colors.primarySoft;
 
   return (
     <Pressable
@@ -39,8 +39,8 @@ function NotificationRow({ item }: { item: AppNotification }) {
             {item.message}
           </AppText>
           {item.reason ? (
-            <AppText variant="caption" tone="danger" numberOfLines={2}>
-              {t('notifications.reason')}: {item.reason}
+            <AppText variant="caption" tone={isRejection(item.type) ? 'danger' : 'secondary'} numberOfLines={2}>
+              {t(isRejection(item.type) ? 'notifications.reason' : 'notifications.comment')}: {item.reason}
             </AppText>
           ) : null}
           <AppText variant="caption" tone="secondary">

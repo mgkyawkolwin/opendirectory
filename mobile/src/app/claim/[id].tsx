@@ -13,13 +13,14 @@ import { ErrorState, Loading } from '@/components/StateViews';
 import { TextField } from '@/components/TextField';
 import { config } from '@/config';
 import { useClaim, useUpdateClaim } from '@/hooks/useClaims';
+import { useAuth } from '@/store/auth';
 import { radius, spacing, useTheme } from '@/theme';
-import { alert } from '@/utils/alert';
-import { errorMessage } from '@/utils/errors';
+import { toast } from '@/utils/toast';
+import { errorMessage, fieldError } from '@/utils/errors';
 import { pickDocuments } from '@/utils/pickers';
 import { claimTone } from '@/utils/status';
 import { uploadFiles } from '@/utils/upload';
-import { blankToNull } from '@/utils/validation';
+import { blankToNull, isEmail } from '@/utils/validation';
 
 interface DocItem {
   /** What gets saved: an object name for new uploads, or the (signed) URL of an existing document. */
@@ -75,6 +76,10 @@ function ClaimEditor({ claim }: { claim: Claim }) {
   const editable = claim.status === 'Pending';
 
   const [notes, setNotes] = useState(claim.notes ?? '');
+  const [legalName, setLegalName] = useState(claim.legalName ?? '');
+  const [contactPhone, setContactPhone] = useState(claim.contactPhone ?? '');
+  const [contactEmail, setContactEmail] = useState(claim.contactEmail ?? '');
+  const [emailError, setEmailError] = useState<string>();
   const [docs, setDocs] = useState<DocItem[]>(() => claim.documentUrls.map(fromUrl));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string>();
@@ -105,11 +110,26 @@ function ClaimEditor({ claim }: { claim: Claim }) {
 
   const save = () => {
     setError(undefined);
+    setEmailError(undefined);
+    if (contactEmail.trim() && !isEmail(contactEmail)) {
+      setEmailError(t('auth.emailRequired'));
+      return;
+    }
     update.mutate(
-      { notes: blankToNull(notes), documentUrls: docs.map((d) => d.value), rowVersion: claim.rowVersion },
       {
-        onSuccess: () => alert(t('claims.saved')),
-        onError: (e) => setError(e instanceof ApiError && e.isConflict ? t('errors.CONCURRENCY_CONFLICT') : errorMessage(e)),
+        notes: blankToNull(notes),
+        legalName: blankToNull(legalName),
+        contactPhone: blankToNull(contactPhone),
+        contactEmail: blankToNull(contactEmail),
+        documentUrls: docs.map((d) => d.value),
+        rowVersion: claim.rowVersion,
+      },
+      {
+        onSuccess: () => toast.success(t('claims.saved')),
+        onError: (e) => {
+          setEmailError(fieldError(e, 'contactEmail'));
+          setError(e instanceof ApiError && e.isConflict ? t('errors.CONCURRENCY_CONFLICT') : errorMessage(e));
+        },
       },
     );
   };
@@ -129,6 +149,33 @@ function ClaimEditor({ claim }: { claim: Claim }) {
         <>
           <Button testID="claim-add-files" title={t('upload.addFiles')} icon="cloud-upload-outline" variant="outline" onPress={() => void addFiles()} loading={uploading} />
           <TextField
+            testID="claim-legal-name"
+            label={`${t('claims.legalName')} (${t('common.optional')})`}
+            value={legalName}
+            onChangeText={setLegalName}
+            autoComplete="name"
+            maxLength={200}
+          />
+          <TextField
+            testID="claim-phone"
+            label={`${t('claims.contactPhone')} (${t('common.optional')})`}
+            value={contactPhone}
+            onChangeText={setContactPhone}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            maxLength={50}
+          />
+          <TextField
+            testID="claim-email"
+            label={`${t('claims.contactEmail')} (${t('common.optional')})`}
+            value={contactEmail}
+            onChangeText={setContactEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            error={emailError}
+          />
+          <TextField
             testID="claim-notes"
             label={t('claims.notes')}
             placeholder={t('claims.notesPlaceholder')}
@@ -147,6 +194,18 @@ function ClaimEditor({ claim }: { claim: Claim }) {
       ) : (
         <>
           <AppText variant="label" tone="secondary">
+            {t('claims.legalName')}
+          </AppText>
+          <AppText>{claim.legalName || '—'}</AppText>
+          <AppText variant="label" tone="secondary">
+            {t('claims.contactPhone')}
+          </AppText>
+          <AppText>{claim.contactPhone || '—'}</AppText>
+          <AppText variant="label" tone="secondary">
+            {t('claims.contactEmail')}
+          </AppText>
+          <AppText>{claim.contactEmail || '—'}</AppText>
+          <AppText variant="label" tone="secondary">
             {t('claims.notes')}
           </AppText>
           <AppText>{claim.notes || '—'}</AppText>
@@ -160,7 +219,24 @@ export default function ClaimDetailScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const claim = useClaim(id);
+  const user = useAuth((s) => s.user);
+  // Claims belong to an account: never ask the server for one while signed out.
+  const claim = useClaim(user ? id : undefined);
+
+  if (!user) {
+    return (
+      <Screen>
+        <Card style={styles.guest}>
+          <Ionicons name="lock-closed-outline" size={48} color={colors.textSecondary} />
+          <AppText variant="heading">{t('auth.loginRequiredTitle')}</AppText>
+          <AppText tone="secondary" style={styles.center}>
+            {t('claims.loginRequired')}
+          </AppText>
+          <Button testID="claim-signin" title={t('auth.signIn')} onPress={() => router.push('/login')} style={styles.fullWidth} />
+        </Card>
+      </Screen>
+    );
+  }
 
   if (claim.isLoading) {
     return (
@@ -252,6 +328,9 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   section: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  guest: { margin: spacing.lg, alignItems: 'center', gap: spacing.md },
+  center: { textAlign: 'center' },
+  fullWidth: { alignSelf: 'stretch' },
   notice: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: spacing.md, gap: spacing.md },
   noticeHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

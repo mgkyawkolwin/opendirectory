@@ -14,6 +14,9 @@ public interface ICurrentUser
     string? UserId { get; }
     bool IsAuthenticated { get; }
     bool IsAdmin { get; }
+
+    /// <summary>Language the caller asked for (Accept-Language), e.g. "en" or "my"; null when not given.</summary>
+    string? Language => null;
 }
 
 public interface IPasswordHasher

@@ -11,14 +11,16 @@ public sealed class NotificationService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser) : INotificationService
 {
-    public Task<PagedResult<NotificationDto>> GetMineAsync(int page, int pageSize, CancellationToken ct)
+    public async Task<PagedResult<NotificationDto>> GetMineAsync(int page, int pageSize, CancellationToken ct)
     {
         var (p, size) = Paging.Normalize(page, pageSize);
-        return notifications.SearchAsync(RequireUser(), p, size, ct);
+        var result = await notifications.SearchAsync(RequireUser(), p, size, ct);
+        var language = currentUser.Language;
+        return new PagedResult<NotificationDto>(result.Items.Select(n => n.ToDto(language)).ToList(), result.Page, result.PageSize, result.TotalCount);
     }
 
     public async Task<NotificationDto> GetAsync(string id, CancellationToken ct) =>
-        (await LoadAsync(id, ct)).ToDto();
+        (await LoadAsync(id, ct)).ToDto(currentUser.Language);
 
     public async Task<UnreadCountDto> GetUnreadCountAsync(CancellationToken ct) =>
         new(await notifications.CountUnreadAsync(RequireUser(), ct));
@@ -32,7 +34,7 @@ public sealed class NotificationService(
             await unitOfWork.SaveChangesAsync(ct);
         }
 
-        return notification.ToDto();
+        return notification.ToDto(currentUser.Language);
     }
 
     public async Task MarkAllReadAsync(CancellationToken ct)

@@ -170,6 +170,11 @@ export interface Claim {
   userEmail: string;
   status: ClaimStatus;
   notes: string | null;
+  legalName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  /** Only set by "open a claim": true when the user already had an open claim on the business. */
+  alreadyExisted?: boolean;
   documentUrls: string[];
   reviewNote: string | null;
   createdAt: string;
@@ -178,7 +183,22 @@ export interface Claim {
   rowVersion: number;
 }
 
-export type NotificationType = 'VerificationApproved' | 'VerificationRejected';
+export type NotificationType =
+  | 'VerificationSubmitted'
+  | 'VerificationApproved'
+  | 'VerificationRejected'
+  | 'BusinessRated'
+  | 'BusinessLiked'
+  | 'BusinessFavorited'
+  | 'ClaimSubmitted'
+  | 'ClaimReceived'
+  | 'ClaimApproved'
+  | 'ClaimRejected'
+  | 'BusinessApproved'
+  | 'BusinessRejected'
+  | 'BusinessDisabled'
+  | 'SupportReceived'
+  | 'SupportReplied';
 
 export interface AppNotification {
   id: string;

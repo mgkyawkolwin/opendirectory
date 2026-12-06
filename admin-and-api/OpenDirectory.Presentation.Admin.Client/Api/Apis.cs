@@ -10,6 +10,11 @@ public interface IDashboardApi
     Task<DashboardDto> GetAsync(int days, CancellationToken ct = default);
 }
 
+public interface IAppInfoApi
+{
+    Task<AppVersionDto> GetVersionAsync(CancellationToken ct = default);
+}
+
 public interface IUsersApi
 {
     Task<PagedResult<AdminUserDto>> ListAsync(string? search, bool? isActive, UserRole? role, int page, int pageSize, CancellationToken ct = default);
@@ -45,6 +50,16 @@ public interface ICatalogApi
 {
     Task<IReadOnlyList<CategoryDto>> CategoriesAsync(CancellationToken ct = default);
     Task<IReadOnlyList<CountryDto>> CountriesAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<AdminCategoryDto>> ManageCategoriesAsync(CancellationToken ct = default);
+    Task<AdminCategoryDto> CreateCategoryAsync(AdminCategoryUpsertRequest request, CancellationToken ct = default);
+    Task<AdminCategoryDto> UpdateCategoryAsync(string id, AdminCategoryUpsertRequest request, CancellationToken ct = default);
+    Task DeleteCategoryAsync(string id, CancellationToken ct = default);
+
+    Task<IReadOnlyList<AdminCountryDto>> ManageCountriesAsync(CancellationToken ct = default);
+    Task<AdminCountryDto> CreateCountryAsync(AdminCountryUpsertRequest request, CancellationToken ct = default);
+    Task<AdminCountryDto> UpdateCountryAsync(string id, AdminCountryUpsertRequest request, CancellationToken ct = default);
+    Task DeleteCountryAsync(string id, CancellationToken ct = default);
 }
 
 public interface IActivityApi
@@ -52,10 +67,23 @@ public interface IActivityApi
     Task<PagedResult<ActivityLogDto>> ListAsync(string? search, string? platform, DateTime? from, DateTime? to, int page, int pageSize, CancellationToken ct = default);
 }
 
+public interface ISupportMessagesApi
+{
+    Task<PagedResult<SupportMessageSummaryDto>> ListAsync(string? search, SupportMessageStatus? status, int page, int pageSize, CancellationToken ct = default);
+    Task<SupportMessageDetailDto> OpenAsync(string id, CancellationToken ct = default);
+    Task<SupportMessageDetailDto> ReplyAsync(string id, string message, CancellationToken ct = default);
+}
+
 public sealed class DashboardApi(GatewayClient client) : IDashboardApi
 {
     public Task<DashboardDto> GetAsync(int days, CancellationToken ct = default) =>
         client.GetAsync<DashboardDto>($"dashboard?days={days}", ct);
+}
+
+public sealed class AppInfoApi(GatewayClient client) : IAppInfoApi
+{
+    public Task<AppVersionDto> GetVersionAsync(CancellationToken ct = default) =>
+        client.GetAsync<AppVersionDto>("version", ct);
 }
 
 public sealed class UsersApi(GatewayClient client) : IUsersApi
@@ -145,6 +173,30 @@ public sealed class CatalogApi(GatewayClient client) : ICatalogApi
 
     public Task<IReadOnlyList<CountryDto>> CountriesAsync(CancellationToken ct = default) =>
         client.GetAsync<IReadOnlyList<CountryDto>>("catalog/countries", ct);
+
+    public Task<IReadOnlyList<AdminCategoryDto>> ManageCategoriesAsync(CancellationToken ct = default) =>
+        client.GetAsync<IReadOnlyList<AdminCategoryDto>>("catalog/manage/categories", ct);
+
+    public Task<AdminCategoryDto> CreateCategoryAsync(AdminCategoryUpsertRequest request, CancellationToken ct = default) =>
+        client.PostAsync<AdminCategoryDto>("catalog/manage/categories", request, ct);
+
+    public Task<AdminCategoryDto> UpdateCategoryAsync(string id, AdminCategoryUpsertRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminCategoryDto>($"catalog/manage/categories/{id}", request, ct);
+
+    public Task DeleteCategoryAsync(string id, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Delete, $"catalog/manage/categories/{id}", null, ct);
+
+    public Task<IReadOnlyList<AdminCountryDto>> ManageCountriesAsync(CancellationToken ct = default) =>
+        client.GetAsync<IReadOnlyList<AdminCountryDto>>("catalog/manage/countries", ct);
+
+    public Task<AdminCountryDto> CreateCountryAsync(AdminCountryUpsertRequest request, CancellationToken ct = default) =>
+        client.PostAsync<AdminCountryDto>("catalog/manage/countries", request, ct);
+
+    public Task<AdminCountryDto> UpdateCountryAsync(string id, AdminCountryUpsertRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminCountryDto>($"catalog/manage/countries/{id}", request, ct);
+
+    public Task DeleteCountryAsync(string id, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Delete, $"catalog/manage/countries/{id}", null, ct);
 }
 
 public sealed class ActivityApi(GatewayClient client) : IActivityApi
@@ -152,4 +204,17 @@ public sealed class ActivityApi(GatewayClient client) : IActivityApi
     public Task<PagedResult<ActivityLogDto>> ListAsync(string? search, string? platform, DateTime? from, DateTime? to, int page, int pageSize, CancellationToken ct = default) =>
         client.GetAsync<PagedResult<ActivityLogDto>>("activity" + GatewayClient.Query(
             ("search", search), ("platform", platform), ("from", from), ("to", to), ("page", page), ("pageSize", pageSize)), ct);
+}
+
+public sealed class SupportMessagesApi(GatewayClient client) : ISupportMessagesApi
+{
+    public Task<PagedResult<SupportMessageSummaryDto>> ListAsync(string? search, SupportMessageStatus? status, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<SupportMessageSummaryDto>>("support-messages" + GatewayClient.Query(
+            ("search", search), ("status", status), ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task<SupportMessageDetailDto> OpenAsync(string id, CancellationToken ct = default) =>
+        client.PostAsync<SupportMessageDetailDto>($"support-messages/{id}/open", null, ct);
+
+    public Task<SupportMessageDetailDto> ReplyAsync(string id, string message, CancellationToken ct = default) =>
+        client.PostAsync<SupportMessageDetailDto>($"support-messages/{id}/replies", new AdminReplySupportRequest { Message = message }, ct);
 }

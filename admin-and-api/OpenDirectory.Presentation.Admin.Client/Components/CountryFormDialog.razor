@@ -1,0 +1,100 @@
+@inject ICatalogApi Api
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+        <MudForm @ref="_form" Spacing="2">
+            <MudTextField @bind-Value="_code" Label="Code (ISO 3166-1 alpha-2)" Variant="Variant.Outlined" MaxLength="2" Disabled="IsEdit"
+                          Required="@(!IsEdit)" RequiredError="Country code is required"
+                          Validation="@((Func<string, string?>)ValidateCode)"
+                          HelperText="@(IsEdit ? "The code cannot be changed after creation." : "Two letters, for example MM.")" autocomplete="off" />
+            <MudTextField @bind-Value="_nameEn" Label="Name (English)" Variant="Variant.Outlined" MaxLength="100"
+                          Required="true" RequiredError="English name is required" />
+            <MudTextField @bind-Value="_nameMy" Label="Name (Myanmar)" Variant="Variant.Outlined" MaxLength="100"
+                          Required="true" RequiredError="Burmese name is required" />
+            <MudSwitch T="bool" @bind-Value="_isActive" Label="Active" Color="Color.Success" UncheckedColor="Color.Default" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Inactive countries are hidden from the apps, the business forms and profile pickers. Existing records keep their country.</MudText>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_busy">
+            @(IsEdit ? "Save changes" : "Create country")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm _form = default!;
+    private string _code = string.Empty;
+    private string _nameEn = string.Empty;
+    private string _nameMy = string.Empty;
+    private bool _isActive = true;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The country being edited; null creates a new one.</summary>
+    [Parameter] public AdminCountryDto? Country { get; set; }
+
+    private bool IsEdit => Country is not null;
+
+    protected override void OnInitialized()
+    {
+        if (Country is null) return;
+        _code = Country.Code;
+        _nameEn = Country.NameEn;
+        _nameMy = Country.NameMy;
+        _isActive = Country.IsActive;
+    }
+
+    private string? ValidateCode(string? value)
+    {
+        if (IsEdit) return null;
+        return value is { Length: 2 } && value.All(char.IsAsciiLetter)
+            ? null
+            : "Enter exactly two letters";
+    }
+
+    private async Task SaveAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var request = new AdminCountryUpsertRequest
+            {
+                Code = IsEdit ? Country!.Code : _code.Trim().ToUpperInvariant(),
+                NameEn = _nameEn.Trim(),
+                NameMy = _nameMy.Trim(),
+                IsActive = _isActive,
+                RowVersion = Country?.RowVersion ?? 0
+            };
+
+            var saved = Country is null
+                ? await Api.CreateCountryAsync(request)
+                : await Api.UpdateCountryAsync(Country.Id, request);
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Code switch
+            {
+                "COUNTRY_CODE_TAKEN" => "A country with this code already exists.",
+                "CONCURRENCY_CONFLICT" => "This country was changed by someone else. Close the dialog and reopen it to see the latest data.",
+                _ => ex.Display
+            };
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

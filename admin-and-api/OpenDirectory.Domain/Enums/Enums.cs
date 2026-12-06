@@ -30,8 +30,21 @@ public enum VerificationStatus
 
 public enum NotificationType
 {
+    VerificationSubmitted,
     VerificationApproved,
-    VerificationRejected
+    VerificationRejected,
+    BusinessRated,
+    BusinessLiked,
+    BusinessFavorited,
+    ClaimSubmitted,
+    ClaimReceived,
+    ClaimApproved,
+    ClaimRejected,
+    BusinessApproved,
+    BusinessRejected,
+    BusinessDisabled,
+    SupportReceived,
+    SupportReplied
 }
 
 public enum ClaimStatus
@@ -39,4 +52,12 @@ public enum ClaimStatus
     Pending,
     Approved,
     Rejected
+}
+
+/// <summary>Lifecycle of a message sent through the in-app contact form.</summary>
+public enum SupportMessageStatus
+{
+    Unread,
+    Read,
+    Replied
 }

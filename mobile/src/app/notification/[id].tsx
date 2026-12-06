@@ -10,7 +10,7 @@ import { ErrorState, Loading } from '@/components/StateViews';
 import { useMarkRead, useNotification } from '@/hooks/useNotifications';
 import { spacing, useTheme } from '@/theme';
 import { errorMessage } from '@/utils/errors';
-import { notificationIcon } from '@/utils/status';
+import { isRejection, notificationIcon } from '@/utils/status';
 
 export default function NotificationDetailScreen() {
   const { t } = useTranslation();
@@ -43,8 +43,9 @@ export default function NotificationDetailScreen() {
 
   const data = notification.data;
   const icon = notificationIcon(data.type);
-  const tint = icon.tone === 'success' ? colors.success : colors.danger;
-  const soft = icon.tone === 'success' ? colors.successSoft : colors.dangerSoft;
+  const tint = icon.tone === 'success' ? colors.success : icon.tone === 'danger' ? colors.danger : colors.primary;
+  const soft = icon.tone === 'success' ? colors.successSoft : icon.tone === 'danger' ? colors.dangerSoft : colors.primarySoft;
+  const rejection = isRejection(data.type);
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
@@ -63,9 +64,9 @@ export default function NotificationDetailScreen() {
           </AppText>
           <AppText testID="notification-message">{data.message}</AppText>
           {data.reason ? (
-            <View style={[styles.reason, { backgroundColor: data.type === 'VerificationRejected' ? colors.dangerSoft : colors.surfaceAlt }]}>
-              <AppText variant="label" tone={data.type === 'VerificationRejected' ? 'danger' : 'secondary'}>
-                {t('notifications.reason')}
+            <View style={[styles.reason, { backgroundColor: rejection ? colors.dangerSoft : colors.surfaceAlt }]}>
+              <AppText variant="label" tone={rejection ? 'danger' : 'secondary'}>
+                {t(rejection ? 'notifications.reason' : 'notifications.comment')}
               </AppText>
               <AppText testID="notification-reason">{data.reason}</AppText>
             </View>

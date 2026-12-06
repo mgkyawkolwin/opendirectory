@@ -32,6 +32,11 @@ public static class GatewayExtensions
         MapClaims(secured.MapGroup("/claims"));
         MapCatalog(secured.MapGroup("/catalog"));
         MapActivity(secured.MapGroup("/activity"));
+        MapSupport(secured.MapGroup("/support-messages"));
+
+        // Version of this host build (from <Version> in the Admin Host csproj). Anonymous so the menu can show it.
+        root.MapGet("/version", () => Results.Ok(new AppVersionDto(
+            typeof(GatewayExtensions).Assembly.GetName().Version?.ToString(3) ?? "unknown")));
 
         // Unknown gateway routes must be 404s, not the SPA fallback page.
         root.Map("/{**rest}", () => Results.NotFound());
@@ -206,6 +211,47 @@ public static class GatewayExtensions
 
         group.MapGet("/countries", async (ICatalogService catalog, CancellationToken ct) =>
             Results.Ok(await catalog.GetCountriesAsync(ct)));
+
+        // Maintenance of the lists, inactive rows included. The lookups above only return active rows.
+        var manage = group.MapGroup("/manage");
+
+        var categories = manage.MapGroup("/categories");
+        categories.MapGet("/", async (ICatalogAdminService catalog, CancellationToken ct) =>
+            Results.Ok(await catalog.GetCategoriesAsync(ct)));
+
+        categories.MapPost("/", async (AdminCategoryUpsertRequest request, ICatalogAdminService catalog, CancellationToken ct) =>
+        {
+            var created = await catalog.CreateCategoryAsync(request, ct);
+            return Results.Created($"{Prefix}/catalog/manage/categories/{created.Id}", created);
+        });
+
+        categories.MapPut("/{id}", async (string id, AdminCategoryUpsertRequest request, ICatalogAdminService catalog, CancellationToken ct) =>
+            Results.Ok(await catalog.UpdateCategoryAsync(id, request, ct)));
+
+        categories.MapDelete("/{id}", async (string id, ICatalogAdminService catalog, CancellationToken ct) =>
+        {
+            await catalog.DeleteCategoryAsync(id, ct);
+            return Results.NoContent();
+        });
+
+        var countries = manage.MapGroup("/countries");
+        countries.MapGet("/", async (ICatalogAdminService catalog, CancellationToken ct) =>
+            Results.Ok(await catalog.GetCountriesAsync(ct)));
+
+        countries.MapPost("/", async (AdminCountryUpsertRequest request, ICatalogAdminService catalog, CancellationToken ct) =>
+        {
+            var created = await catalog.CreateCountryAsync(request, ct);
+            return Results.Created($"{Prefix}/catalog/manage/countries/{created.Id}", created);
+        });
+
+        countries.MapPut("/{id}", async (string id, AdminCountryUpsertRequest request, ICatalogAdminService catalog, CancellationToken ct) =>
+            Results.Ok(await catalog.UpdateCountryAsync(id, request, ct)));
+
+        countries.MapDelete("/{id}", async (string id, ICatalogAdminService catalog, CancellationToken ct) =>
+        {
+            await catalog.DeleteCountryAsync(id, ct);
+            return Results.NoContent();
+        });
     }
 
     private static void MapActivity(RouteGroupBuilder group)
@@ -221,6 +267,26 @@ public static class GatewayExtensions
                 Page = page,
                 PageSize = pageSize
             }, ct)));
+    }
+
+    private static void MapSupport(RouteGroupBuilder group)
+    {
+        group.MapGet("/", async (ISupportAdminService support, CancellationToken ct,
+            string? search, SupportMessageStatus? status, int page = 1, int pageSize = 20) =>
+            Results.Ok(await support.GetMessagesAsync(new AdminSupportListRequest
+            {
+                Search = search,
+                Status = status,
+                Page = page,
+                PageSize = pageSize
+            }, ct)));
+
+        // Opening a message is what marks it as read.
+        group.MapPost("/{id}/open", async (string id, ISupportAdminService support, CancellationToken ct) =>
+            Results.Ok(await support.OpenMessageAsync(id, ct)));
+
+        group.MapPost("/{id}/replies", async (string id, AdminReplySupportRequest request, ISupportAdminService support, CancellationToken ct) =>
+            Results.Ok(await support.ReplyAsync(id, request, ct)));
     }
 
     private sealed record BusinessMediaUploadForm(BusinessMediaKind Kind, IFormFile File);

@@ -23,7 +23,17 @@ public interface INotificationRepository
     Task<Notification?> GetByIdAsync(string id, string userId, CancellationToken ct);
     Task<IReadOnlyList<Notification>> GetUnreadAsync(string userId, CancellationToken ct);
     Task<int> CountUnreadAsync(string userId, CancellationToken ct);
-    Task<PagedResult<NotificationDto>> SearchAsync(string userId, int page, int pageSize, CancellationToken ct);
+    Task<PagedResult<Notification>> SearchAsync(string userId, int page, int pageSize, CancellationToken ct);
+}
+
+public interface ISupportMessageRepository
+{
+    void Add(SupportMessage message);
+    void AddReply(SupportReply reply);
+    /// <summary>Tracked, with the sender loaded (needed to change the status).</summary>
+    Task<SupportMessage?> GetByIdAsync(string id, CancellationToken ct);
+    Task<IReadOnlyList<SupportReply>> GetRepliesAsync(string messageId, CancellationToken ct);
+    Task<PagedResult<SupportMessage>> SearchAsync(string? search, SupportMessageStatus? status, int page, int pageSize, CancellationToken ct);
 }
 
 public interface IClaimRepository
@@ -49,6 +59,30 @@ public interface ICatalogRepository
     Task<IReadOnlyList<CountryDto>> GetCountriesAsync(CancellationToken ct);
     Task<bool> CategoryExistsAsync(string id, CancellationToken ct);
     Task<bool> CountryExistsAsync(string code, CancellationToken ct);
+}
+
+/// <summary>Admin-side catalog access: includes inactive rows and the usage checks that guard deletes.</summary>
+public interface ICatalogAdminRepository
+{
+    Task<IReadOnlyList<AdminCategoryDto>> ListCategoriesAsync(CancellationToken ct);
+
+    /// <summary>Tracked, so the change is saved with the row-version check.</summary>
+    Task<Category?> GetCategoryAsync(string id, CancellationToken ct);
+    Task<bool> CategoryNameTakenAsync(string nameEn, string? exceptId, CancellationToken ct);
+    Task<bool> CategoryInUseAsync(string id, CancellationToken ct);
+    void AddCategory(Category category);
+    void RemoveCategory(Category category);
+
+    Task<IReadOnlyList<AdminCountryDto>> ListCountriesAsync(CancellationToken ct);
+
+    /// <summary>Tracked, so the change is saved with the row-version check.</summary>
+    Task<Country?> GetCountryAsync(string id, CancellationToken ct);
+    Task<bool> CountryCodeTakenAsync(string code, CancellationToken ct);
+
+    /// <summary>True when a business or a user still stores the country code.</summary>
+    Task<bool> CountryInUseAsync(string code, CancellationToken ct);
+    void AddCountry(Country country);
+    void RemoveCountry(Country country);
 }
 
 public interface IBusinessRepository

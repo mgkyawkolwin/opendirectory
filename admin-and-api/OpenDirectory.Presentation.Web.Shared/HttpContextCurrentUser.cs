@@ -20,4 +20,6 @@ public sealed class HttpContextCurrentUser(IHttpContextAccessor accessor) : ICur
     }
 
     public bool IsAdmin => Principal?.IsInRole("Admin") == true;
+
+    public string? Language => accessor.HttpContext?.Request.Headers.AcceptLanguage.ToString() is { Length: > 0 } header ? header : null;
 }

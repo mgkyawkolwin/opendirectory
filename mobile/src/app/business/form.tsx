@@ -21,6 +21,7 @@ import { spacing } from '@/theme';
 import { errorMessage, fieldError } from '@/utils/errors';
 import { blankToNull, isEmail, isHttpUrl } from '@/utils/validation';
 import { alert } from '@/utils/alert';
+import { toast } from '@/utils/toast';
 
 interface FormState {
   name: string;
@@ -166,7 +167,7 @@ export default function BusinessFormScreen() {
       await queryClient.invalidateQueries({ queryKey: ['businesses'] });
 
       const message = editing ? t('form.updated') : saved.status === 'Pending' && !isAdmin ? t('form.createdPending') : t('form.created');
-      alert(message);
+      toast.success(message);
       if (editing) router.back();
       else router.replace(`/business/${saved.id}`);
     } catch (e) {
@@ -178,7 +179,7 @@ export default function BusinessFormScreen() {
           setGallery(galleryFrom(fresh.data));
           setRowVersion(fresh.data.rowVersion);
         }
-        alert(t('form.conflictTitle'), t('form.conflictMessage'));
+        toast.error(t('form.conflictMessage'), { title: t('form.conflictTitle') });
       } else {
         setErrors({
           name: fieldError(e, 'name'),
@@ -210,7 +211,7 @@ export default function BusinessFormScreen() {
             await businessApi.remove(id as string);
             queryClient.removeQueries({ queryKey: queryKeys.detail(id as string) });
             await queryClient.invalidateQueries({ queryKey: ['businesses'] });
-            alert(t('form.deleted'));
+            toast.success(t('form.deleted'));
             router.dismissAll();
           } catch (e) {
             setFormError(errorMessage(e));

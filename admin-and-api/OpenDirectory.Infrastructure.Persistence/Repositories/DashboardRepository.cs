@@ -57,13 +57,21 @@ internal sealed class DashboardRepository(AppDbContext db) : IDashboardRepositor
         return rows;
     }
 
-    // Grouping by calendar day: the projection to a bare timestamp keeps the SQL portable between MySQL and SQLite.
+    // MongoDB cannot translate GroupBy on DateTime.Date, so only the bare timestamps are fetched and grouped by calendar day in memory.
     private static async Task<IReadOnlyList<DailyCount>> Count(IQueryable<DateTime> timestamps, CancellationToken ct)
     {
-        var groups = await timestamps.GroupBy(t => t.Date)
-            .Select(g => new { Day = g.Key, Count = g.Count() })
-            .ToListAsync(ct);
-        return groups.Select(g => new DailyCount(g.Day, g.Count)).OrderBy(g => g.Date).ToList();
+        var stamps = await timestamps.ToListAsync(ct);
+        return stamps.GroupBy(t => t.Date)
+            .Select(g => new DailyCount(g.Key, g.Count()))
+            .OrderBy(g => g.Date)
+            .ToList();
+    }
+
+    // MongoDB cannot translate GroupBy + Count here, so only the grouped column is fetched and counted in memory.
+    private static async Task<IReadOnlyList<(TKey Key, int Count)>> CountByAsync<TKey>(IQueryable<TKey> keys, CancellationToken ct)
+    {
+        var values = await keys.ToListAsync(ct);
+        return values.GroupBy(v => v).Select(g => (Key: g.Key, Count: g.Count())).ToList();
     }
 
     public async Task<IReadOnlyList<LabelValue>> GetBreakdownAsync(DashboardBreakdown breakdown, DateTime from, DateTime to, int limit, CancellationToken ct)
@@ -72,53 +80,58 @@ internal sealed class DashboardRepository(AppDbContext db) : IDashboardRepositor
         {
             case DashboardBreakdown.BusinessStatus:
             {
-                var rows = await db.Businesses.AsNoTracking().GroupBy(b => b.Status)
-                    .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+                var rows = await CountByAsync(db.Businesses.AsNoTracking().Select(b => b.Status), ct);
                 return rows.OrderByDescending(r => r.Count).Select(r => new LabelValue(r.Key.ToString(), r.Count)).ToList();
             }
             case DashboardBreakdown.UserRole:
             {
-                var rows = await db.Users.AsNoTracking().GroupBy(u => u.Role)
-                    .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+                var rows = await CountByAsync(db.Users.AsNoTracking().Select(u => u.Role), ct);
                 return rows.OrderByDescending(r => r.Count).Select(r => new LabelValue(r.Key.ToString(), r.Count)).ToList();
             }
             case DashboardBreakdown.BusinessCategory:
             {
-                var rows = await db.Businesses.AsNoTracking().GroupBy(b => b.Category!.NameEn)
-                    .Select(g => new { g.Key, Count = g.Count() })
-                    .OrderByDescending(r => r.Count).ThenBy(r => r.Key).Take(limit).ToListAsync(ct);
-                return rows.Select(r => new LabelValue(r.Key, r.Count)).ToList();
+                // Fetch only the foreign keys and count in memory, then resolve category names in a second query.
+                var counts = (await CountByAsync(db.Businesses.AsNoTracking().Select(b => b.CategoryId), ct))
+                    .Select(c => new { CategoryId = c.Key, c.Count })
+                    .ToList();
+                var ids = counts.Select(c => c.CategoryId).ToList();
+                var names = await db.Categories.AsNoTracking().Where(c => ids.Contains(c.Id))
+                    .Select(c => new { c.Id, c.NameEn })
+                    .ToListAsync(ct);
+                var nameById = names.ToDictionary(c => c.Id, c => c.NameEn);
+                return counts
+                    .Select(c => (Name: nameById.TryGetValue(c.CategoryId, out var name) ? name : "Unknown", c.Count))
+                    .OrderByDescending(x => x.Count).ThenBy(x => x.Name)
+                    .Take(limit)
+                    .Select(x => new LabelValue(x.Name, x.Count))
+                    .ToList();
             }
             case DashboardBreakdown.BusinessCountry:
             {
-                var rows = await db.Businesses.AsNoTracking().GroupBy(b => b.CountryCode)
-                    .Select(g => new { g.Key, Count = g.Count() })
-                    .OrderByDescending(r => r.Count).ThenBy(r => r.Key).Take(limit).ToListAsync(ct);
-                return rows.Select(r => new LabelValue(r.Key, r.Count)).ToList();
+                var rows = await CountByAsync(db.Businesses.AsNoTracking().Select(b => b.CountryCode), ct);
+                return rows.OrderByDescending(r => r.Count).ThenBy(r => r.Key).Take(limit)
+                    .Select(r => new LabelValue(r.Key, r.Count)).ToList();
             }
             case DashboardBreakdown.RatingStars:
             {
-                var rows = await db.BusinessRatings.AsNoTracking().GroupBy(r => r.Rating)
-                    .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+                var rows = await CountByAsync(db.BusinessRatings.AsNoTracking().Select(r => r.Rating), ct);
                 return rows.OrderBy(r => r.Key).Select(r => new LabelValue(r.Key.ToString(), r.Count)).ToList();
             }
             case DashboardBreakdown.ActivityPlatform:
             {
-                var rows = await db.PageActivityLogs.AsNoTracking()
+                var rows = await CountByAsync(db.PageActivityLogs.AsNoTracking()
                     .Where(a => a.AccessedAt >= from && a.AccessedAt < to)
-                    .GroupBy(a => a.Platform)
-                    .Select(g => new { g.Key, Count = g.Count() })
-                    .OrderByDescending(r => r.Count).Take(limit).ToListAsync(ct);
-                return rows.Select(r => new LabelValue(string.IsNullOrWhiteSpace(r.Key) ? "unknown" : r.Key, r.Count)).ToList();
+                    .Select(a => a.Platform), ct);
+                return rows.OrderByDescending(r => r.Count).Take(limit)
+                    .Select(r => new LabelValue(string.IsNullOrWhiteSpace(r.Key) ? "unknown" : r.Key, r.Count)).ToList();
             }
             case DashboardBreakdown.TopPages:
             {
-                var rows = await db.PageActivityLogs.AsNoTracking()
+                var rows = await CountByAsync(db.PageActivityLogs.AsNoTracking()
                     .Where(a => a.AccessedAt >= from && a.AccessedAt < to)
-                    .GroupBy(a => a.PageName)
-                    .Select(g => new { g.Key, Count = g.Count() })
-                    .OrderByDescending(r => r.Count).ThenBy(r => r.Key).Take(limit).ToListAsync(ct);
-                return rows.Select(r => new LabelValue(r.Key, r.Count)).ToList();
+                    .Select(a => a.PageName), ct);
+                return rows.OrderByDescending(r => r.Count).ThenBy(r => r.Key).Take(limit)
+                    .Select(r => new LabelValue(r.Key, r.Count)).ToList();
             }
             default:
                 throw new ArgumentOutOfRangeException(nameof(breakdown));

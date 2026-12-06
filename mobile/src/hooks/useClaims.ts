@@ -46,7 +46,7 @@ export function useCreateClaim() {
 export function useUpdateClaim(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { notes: string | null; documentUrls: string[]; rowVersion: number }) => claimApi.update(id, body),
+    mutationFn: (body: Parameters<typeof claimApi.update>[1]) => claimApi.update(id, body),
     onSuccess: (claim) => {
       queryClient.setQueryData(claimKeys.detail(id), claim);
       void queryClient.invalidateQueries({ queryKey: claimKeys.list });

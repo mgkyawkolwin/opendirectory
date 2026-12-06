@@ -55,8 +55,10 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   setUser: (user) => {
     const { accessToken, refreshToken } = get();
+    // A signed-out app must stay signed out, even if a late response brings a profile.
+    if (!accessToken || !refreshToken) return;
     set({ user });
-    if (accessToken && refreshToken) void storage.set(KEY, JSON.stringify({ accessToken, refreshToken, user }));
+    void storage.set(KEY, JSON.stringify({ accessToken, refreshToken, user }));
   },
 
   clear: async () => {
