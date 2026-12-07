@@ -121,6 +121,7 @@ public abstract class BusinessInputValidator<T> : AbstractValidator<T> where T :
     protected BusinessInputValidator()
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.LocalName).MaximumLength(200);
         RuleFor(x => x.CategoryId).NotEmpty();
         RuleFor(x => x.Description).MaximumLength(4000);
         RuleFor(x => x.Phone).MaximumLength(50);
@@ -133,6 +134,10 @@ public abstract class BusinessInputValidator<T> : AbstractValidator<T> where T :
         RuleFor(x => x.InstagramUrl).SocialUrl("Instagram");
         RuleFor(x => x.TiktokUrl).SocialUrl("TikTok");
         RuleFor(x => x.YoutubeUrl).SocialUrl("YouTube");
+        RuleFor(x => x.ViberUrl).SocialUrl("Viber");
+        RuleFor(x => x.TelegramUrl).SocialUrl("Telegram");
+        RuleFor(x => x.WhatsAppUrl).SocialUrl("WhatsApp");
+        RuleFor(x => x.LineUrl).SocialUrl("LINE");
         RuleFor(x => x.BannerImageUrl).MaximumLength(500);
         RuleFor(x => x.LogoImageUrl).MaximumLength(500);
         RuleFor(x => x.GalleryImageUrls)

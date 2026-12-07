@@ -147,7 +147,7 @@ export default function RegisterScreen() {
         ) : null}
 
         <Button testID="register-submit" title={t('auth.signUp')} onPress={() => void submit()} loading={busy} />
-        <SocialButtons />
+        {/* <SocialButtons /> */}
 
         <View style={styles.footer}>
           <AppText tone="secondary">{t('auth.haveAccount')}</AppText>

@@ -51,6 +51,11 @@ export function BusinessCard({ business, onPress, showStatus }: Props) {
           </AppText>
           {business.isFavorite ? <Ionicons name="heart" size={18} color={colors.danger} testID="favorite-indicator" /> : null}
         </View>
+        {business.localName ? (
+          <AppText variant="caption" tone="secondary" numberOfLines={1} testID="business-local-name">
+            {business.localName}
+          </AppText>
+        ) : null}
         <AppText variant="label" tone="primary" numberOfLines={1}>
           {category}
         </AppText>

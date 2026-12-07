@@ -62,6 +62,7 @@ export interface BusinessSummary {
   categoryId: string;
   categoryNameEn: string;
   categoryNameMy: string;
+  localName?: string | null;
   city: string | null;
   countryCode: string;
   bannerImageUrl: string | null;
@@ -78,11 +79,16 @@ export interface BusinessDetail {
   id: string;
   ownerUserId: string;
   name: string;
+  localName?: string | null;
   categoryId: string;
   categoryNameEn: string;
   categoryNameMy: string;
   description: string | null;
   phone: string | null;
+  viberUrl: string | null;
+  telegramUrl: string | null;
+  whatsAppUrl: string | null;
+  lineUrl: string | null;
   email: string | null;
   website: string | null;
   facebookUrl: string | null;
@@ -134,9 +140,14 @@ export interface Rating {
 
 export interface BusinessInput {
   name: string;
+  localName?: string | null;
   categoryId: string;
   description?: string | null;
   phone?: string | null;
+  viberUrl?: string | null;
+  telegramUrl?: string | null;
+  whatsAppUrl?: string | null;
+  lineUrl?: string | null;
   email?: string | null;
   website?: string | null;
   facebookUrl?: string | null;

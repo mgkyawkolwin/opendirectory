@@ -77,7 +77,7 @@ export default function LoginScreen() {
         ) : null}
 
         <Button testID="login-submit" title={t('auth.signIn')} onPress={() => void submit()} loading={busy} />
-        <SocialButtons />
+        {/* <SocialButtons /> */}
 
         <View style={styles.footer}>
           <AppText tone="secondary">{t('auth.noAccount')}</AppText>

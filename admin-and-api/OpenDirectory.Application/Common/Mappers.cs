@@ -38,9 +38,14 @@ internal static class Mappers
     public static void Apply(this Business b, BusinessInput input)
     {
         b.Name = input.Name.Trim();
+        b.LocalName = input.LocalName.NullIfBlank();
         b.CategoryId = input.CategoryId;
         b.Description = input.Description.NullIfBlank();
         b.Phone = input.Phone.NullIfBlank();
+        b.ViberUrl = input.ViberUrl.NullIfBlank();
+        b.TelegramUrl = input.TelegramUrl.NullIfBlank();
+        b.WhatsAppUrl = input.WhatsAppUrl.NullIfBlank();
+        b.LineUrl = input.LineUrl.NullIfBlank();
         b.Email = input.Email.NullIfBlank();
         b.Website = input.Website.NullIfBlank();
         b.FacebookUrl = input.FacebookUrl.NullIfBlank();

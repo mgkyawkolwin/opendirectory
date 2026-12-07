@@ -99,6 +99,7 @@ internal sealed class BusinessConfiguration() : BaseConfiguration<Business>
     protected override void ConfigureEntity(EntityTypeBuilder<Business> b)
     {
         b.Property(e => e.Name).HasMaxLength(200).IsRequired();
+        b.Property(e => e.LocalName).HasMaxLength(200);
         b.Property(e => e.Phone).HasMaxLength(50);
         b.Property(e => e.Email).HasMaxLength(256);
         b.Property(e => e.Website).HasMaxLength(500);
@@ -106,6 +107,10 @@ internal sealed class BusinessConfiguration() : BaseConfiguration<Business>
         b.Property(e => e.InstagramUrl).HasMaxLength(500);
         b.Property(e => e.TiktokUrl).HasMaxLength(500);
         b.Property(e => e.YoutubeUrl).HasMaxLength(500);
+        b.Property(e => e.ViberUrl).HasMaxLength(500);
+        b.Property(e => e.TelegramUrl).HasMaxLength(500);
+        b.Property(e => e.WhatsAppUrl).HasMaxLength(500);
+        b.Property(e => e.LineUrl).HasMaxLength(500);
         b.Property(e => e.Address).HasMaxLength(500);
         b.Property(e => e.City).HasMaxLength(100);
         b.Property(e => e.State).HasMaxLength(100);

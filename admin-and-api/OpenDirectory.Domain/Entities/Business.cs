@@ -14,8 +14,13 @@ public class Business : BaseEntity
     public string CategoryId { get; set; }
     public Category? Category { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? LocalName { get; set; }
     public string? Description { get; set; }
     public string? Phone { get; set; }
+    public string? ViberUrl { get; set; }
+    public string? TelegramUrl { get; set; }
+    public string? WhatsAppUrl { get; set; }
+    public string? LineUrl { get; set; }
     public string? Email { get; set; }
     public string? Website { get; set; }
     public string? FacebookUrl { get; set; }

@@ -25,6 +25,7 @@ import { toast } from '@/utils/toast';
 
 interface FormState {
   name: string;
+  localName: string;
   categoryId: string;
   countryCode: string;
   city: string;
@@ -32,6 +33,10 @@ interface FormState {
   mapLocationUrl: string;
   description: string;
   phone: string;
+  viberUrl: string;
+  telegramUrl: string;
+  whatsAppUrl: string;
+  lineUrl: string;
   email: string;
   website: string;
   facebookUrl: string;
@@ -45,6 +50,7 @@ interface FormState {
 
 const empty: FormState = {
   name: '',
+  localName: '',
   categoryId: '',
   countryCode: '',
   city: '',
@@ -52,6 +58,10 @@ const empty: FormState = {
   mapLocationUrl: '',
   description: '',
   phone: '',
+  viberUrl: '',
+  telegramUrl: '',
+  whatsAppUrl: '',
+  lineUrl: '',
   email: '',
   website: '',
   facebookUrl: '',
@@ -65,6 +75,7 @@ const empty: FormState = {
 
 const fromBusiness = (b: BusinessDetail): FormState => ({
   name: b.name,
+  localName: b.localName ?? '',
   categoryId: b.categoryId,
   countryCode: b.countryCode,
   city: b.city ?? '',
@@ -72,6 +83,10 @@ const fromBusiness = (b: BusinessDetail): FormState => ({
   mapLocationUrl: b.mapLocationUrl ?? '',
   description: b.description ?? '',
   phone: b.phone ?? '',
+  viberUrl: b.viberUrl ?? '',
+  telegramUrl: b.telegramUrl ?? '',
+  whatsAppUrl: b.whatsAppUrl ?? '',
+  lineUrl: b.lineUrl ?? '',
   email: b.email ?? '',
   website: b.website ?? '',
   facebookUrl: b.facebookUrl ?? '',
@@ -87,7 +102,7 @@ const galleryFrom = (b: BusinessDetail): GalleryItem[] => (b.galleryImageUrls ??
 
 type Errors = Partial<Record<keyof FormState, string>>;
 
-const SOCIAL_KEYS = ['facebookUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl'] as const;
+const SOCIAL_KEYS = ['facebookUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'viberUrl', 'telegramUrl', 'whatsAppUrl', 'lineUrl'] as const;
 
 export default function BusinessFormScreen() {
   const { t } = useTranslation();
@@ -132,10 +147,15 @@ export default function BusinessFormScreen() {
 
   const buildInput = (): BusinessInput => ({
     name: form.name.trim(),
+    localName: blankToNull(form.localName),
     categoryId: form.categoryId,
     countryCode: form.countryCode,
     description: blankToNull(form.description),
     phone: blankToNull(form.phone),
+    viberUrl: blankToNull(form.viberUrl),
+    telegramUrl: blankToNull(form.telegramUrl),
+    whatsAppUrl: blankToNull(form.whatsAppUrl),
+    lineUrl: blankToNull(form.lineUrl),
     email: blankToNull(form.email),
     website: blankToNull(form.website),
     facebookUrl: blankToNull(form.facebookUrl),
@@ -183,12 +203,17 @@ export default function BusinessFormScreen() {
       } else {
         setErrors({
           name: fieldError(e, 'name'),
+          localName: fieldError(e, 'localName'),
           email: fieldError(e, 'email'),
           website: fieldError(e, 'website'),
           facebookUrl: fieldError(e, 'facebookUrl'),
           instagramUrl: fieldError(e, 'instagramUrl'),
           tiktokUrl: fieldError(e, 'tiktokUrl'),
           youtubeUrl: fieldError(e, 'youtubeUrl'),
+          viberUrl: fieldError(e, 'viberUrl'),
+          telegramUrl: fieldError(e, 'telegramUrl'),
+          whatsAppUrl: fieldError(e, 'whatsAppUrl'),
+          lineUrl: fieldError(e, 'lineUrl'),
           mapLocationUrl: fieldError(e, 'mapLocationUrl'),
           bannerImageUrl: fieldError(e, 'bannerImageUrl'),
           logoImageUrl: fieldError(e, 'logoImageUrl'),
@@ -241,6 +266,7 @@ export default function BusinessFormScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <TextField testID="form-name" label={t('form.name')} value={form.name} onChangeText={set('name')} error={errors.name} maxLength={200} />
+          <TextField testID="form-local-name" label={t('form.localName')} value={form.localName} onChangeText={set('localName')} error={errors.localName} maxLength={200} />
           <SelectField
             testID="form-category"
             label={t('form.category')}
@@ -271,6 +297,10 @@ export default function BusinessFormScreen() {
           <TextField label={t('form.mapLocationUrl')} value={form.mapLocationUrl} onChangeText={set('mapLocationUrl')} autoCapitalize="none" keyboardType="url" error={errors.mapLocationUrl} />
           <TextField label={t('form.description')} value={form.description} onChangeText={set('description')} multiline maxLength={4000} />
           <TextField label={t('form.phone')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={50} />
+          <TextField label={t('form.viber')} value={form.viberUrl} onChangeText={set('viberUrl')} autoCapitalize="none" keyboardType="url" error={errors.viberUrl} />
+          <TextField label={t('form.telegram')} value={form.telegramUrl} onChangeText={set('telegramUrl')} autoCapitalize="none" keyboardType="url" error={errors.telegramUrl} />
+          <TextField label={t('form.whatsapp')} value={form.whatsAppUrl} onChangeText={set('whatsAppUrl')} autoCapitalize="none" keyboardType="url" error={errors.whatsAppUrl} />
+          <TextField label={t('form.line')} value={form.lineUrl} onChangeText={set('lineUrl')} autoCapitalize="none" keyboardType="url" error={errors.lineUrl} />
           <TextField label={t('form.email')} value={form.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" error={errors.email} />
           <TextField label={t('form.website')} value={form.website} onChangeText={set('website')} autoCapitalize="none" keyboardType="url" error={errors.website} />
           <TextField label={t('form.facebook')} value={form.facebookUrl} onChangeText={set('facebookUrl')} autoCapitalize="none" keyboardType="url" error={errors.facebookUrl} />

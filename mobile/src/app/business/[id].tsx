@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, StyleSheet, View } from 'react-native';
+import Head from 'expo-router/head';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,7 @@ import { useAuth } from '@/store/auth';
 import { usePreferences } from '@/store/preferences';
 import { radius, spacing, useTheme } from '@/theme';
 import { errorMessage } from '@/utils/errors';
+import { businessShareUrl, businessSummary, shareBusiness } from '@/utils/share';
 import { toast } from '@/utils/toast';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
@@ -32,6 +34,13 @@ function mapUrl(b: BusinessDetail): string {
 
   const query = [b.name, b.address, b.city, b.countryCode].filter(Boolean).join(' ');
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+const MAP_LABEL_MAX_LENGTH = 40;
+
+/** Shortens long links for display only; the full URL is still used when opening. */
+function shortenUrl(url: string, max = MAP_LABEL_MAX_LENGTH): string {
+  return url.length > max ? `${url.slice(0, max)}…` : url;
 }
 
 function InfoRow({ icon, label, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; onPress?: () => void }) {
@@ -183,6 +192,11 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
         <AppText variant="title" testID="business-name">
           {business.name}
         </AppText>
+        {business.localName ? (
+          <AppText variant="heading" tone="secondary" testID="business-local-name">
+            {business.localName}
+          </AppText>
+        ) : null}
         <AppText tone="primary" variant="label">
           {category}
         </AppText>
@@ -226,6 +240,21 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
           loading={favorite.isPending}
           onPress={() => requireAuth() && favorite.mutate(!business.isFavorite)}
         />
+        <Button
+          testID="share-button"
+          style={styles.action}
+          variant="outline"
+          icon="share-social-outline"
+          title={t('business.share')}
+          onPress={() =>
+            void shareBusiness({
+              id: business.id,
+              name: business.name,
+              copiedMessage: t('business.shareCopied'),
+              failedMessage: t('business.shareFailed'),
+            })
+          }
+        />
       </View>
       {business.phone || business.website ? (
         <View style={styles.actions}>
@@ -268,16 +297,19 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
         </Card>
       ) : null}
 
-      {business.phone || business.email || business.website || location || business.mapLocationUrl ? (
+      {business.phone || business.viberUrl || business.telegramUrl || business.whatsAppUrl || business.lineUrl || business.email || business.website || location || business.mapLocationUrl ? (
         <Card style={styles.section}>
           <AppText variant="heading">{t('business.contact')}</AppText>
           {business.phone ? <InfoRow icon="call-outline" label={t('business.phone')} value={business.phone} onPress={() => open(`tel:${business.phone}`)} /> : null}
+          {business.viberUrl ? <InfoRow icon="chatbubble-ellipses-outline" label="Viber" value={shortenUrl(business.viberUrl)} onPress={() => open(business.viberUrl as string)} /> : null}
+          {business.telegramUrl ? <InfoRow icon="paper-plane-outline" label="Telegram" value={shortenUrl(business.telegramUrl)} onPress={() => open(business.telegramUrl as string)} /> : null}
+          {business.whatsAppUrl ? <InfoRow icon="logo-whatsapp" label="WhatsApp" value={shortenUrl(business.whatsAppUrl)} onPress={() => open(business.whatsAppUrl as string)} /> : null}
+          {business.lineUrl ? <InfoRow icon="chatbubbles-outline" label="LINE" value={shortenUrl(business.lineUrl)} onPress={() => open(business.lineUrl as string)} /> : null}
           {business.email ? <InfoRow icon="mail-outline" label={t('business.email')} value={business.email} onPress={() => open(`mailto:${business.email}`)} /> : null}
           {business.website ? <InfoRow icon="globe-outline" label={t('business.website')} value={business.website} onPress={() => open(business.website as string)} /> : null}
           {location ? <InfoRow icon="location-outline" label={t('business.address')} value={location} /> : null}
           {business.mapLocationUrl ? (
             <>
-              <InfoRow icon="map-outline" label={t('business.mapLocation')} value={business.mapLocationUrl} onPress={() => open(mapUrlValue)} />
               {mapImageUrl ? <Image testID="map-preview" source={{ uri: mapImageUrl }} style={styles.mapPreview} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
             </>
           ) : null}
@@ -352,6 +384,7 @@ export default function BusinessDetailScreen() {
   }
 
   const business = detail.data;
+  const summary = businessSummary(business.description, [business.categoryNameEn, business.city].filter(Boolean).join(' · '));
   const query = {
     ...ratings,
     refetch: async () => {
@@ -361,6 +394,16 @@ export default function BusinessDetailScreen() {
 
   return (
     <Screen>
+      <Head>
+        <title>{`${business.name} | Open Directory`}</title>
+        <meta name="description" content={summary} />
+        <meta property="og:site_name" content="Open Directory" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={business.name} />
+        <meta property="og:description" content={summary} />
+        <meta property="og:url" content={businessShareUrl(business.id)} />
+        {business.bannerImageUrl || business.logoImageUrl ? <meta property="og:image" content={business.bannerImageUrl ?? business.logoImageUrl ?? undefined} /> : null}
+      </Head>
       <Stack.Screen options={{ title: business.name }} />
       <PagedList
         testID="reviews-list"

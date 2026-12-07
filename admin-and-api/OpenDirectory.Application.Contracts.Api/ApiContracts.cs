@@ -98,6 +98,7 @@ public sealed record CountryDto(string Id, string Code, string NameEn, string Na
 public sealed record BusinessSummaryDto(
     string Id,
     string Name,
+    string? LocalName,
     string CategoryId,
     string CategoryNameEn,
     string CategoryNameMy,
@@ -116,11 +117,16 @@ public sealed record BusinessDetailDto(
     string Id,
     string OwnerUserId,
     string Name,
+    string? LocalName,
     string CategoryId,
     string CategoryNameEn,
     string CategoryNameMy,
     string? Description,
     string? Phone,
+    string? ViberUrl,
+    string? TelegramUrl,
+    string? WhatsAppUrl,
+    string? LineUrl,
     string? Email,
     string? Website,
     string? FacebookUrl,
@@ -150,9 +156,14 @@ public sealed record BusinessDetailDto(
 public abstract record BusinessInput
 {
     public string Name { get; init; } = string.Empty;
+    public string? LocalName { get; init; }
     public string CategoryId { get; init; }
     public string? Description { get; init; }
     public string? Phone { get; init; }
+    public string? ViberUrl { get; init; }
+    public string? TelegramUrl { get; init; }
+    public string? WhatsAppUrl { get; init; }
+    public string? LineUrl { get; init; }
     public string? Email { get; init; }
     public string? Website { get; init; }
     public string? FacebookUrl { get; init; }

@@ -1,6 +1,7 @@
 @page "/support-messages"
 @inject ISupportMessagesApi Api
 @inject IDialogService Dialogs
+@inject NavigationManager Navigation
 
 <PageTitle>Support Messages · Open Business Directory</PageTitle>
 
@@ -29,7 +30,7 @@
     </div>
 </MudPaper>
 
-<MudTable T="SupportMessageSummaryDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+<MudTable T="SupportMessageSummaryDto" @ref="_table" ServerData="LoadAsync" CurrentPage="_paging.Page" RowsPerPage="_paging.PageSize" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
           RowClass="obd-clickable" OnRowClick="args => OpenAsync(args.Item!)">
     <HeaderContent>
         <MudTh>From</MudTh>
@@ -61,12 +62,28 @@
 
 @code {
     private MudTable<SupportMessageSummaryDto> _table = default!;
+    private TablePagingUrl _paging = default!;
+
+    [Parameter, SupplyParameterFromQuery(Name = "page")] public int? PageParam { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "size")] public int? SizeParam { get; set; }
+
+    protected override void OnInitialized() =>
+        _paging = new TablePagingUrl(Navigation, [10, 20, 50, 100]);
+
+    protected override void OnParametersSet()
+    {
+        // Runs before first render (table not bound yet) and on Back/Forward (query changed).
+        if (_paging.Apply(PageParam, SizeParam) && _table is not null)
+            _paging.ApplyToTable(_table);
+    }
     private string _search = string.Empty;
     private string _status = "all";
     private string? _error;
 
     private async Task<TableData<SupportMessageSummaryDto>> LoadAsync(TableState state, CancellationToken ct)
     {
+        _paging.Track(state.Page, state.PageSize);
+
         try
         {
             _error = null;

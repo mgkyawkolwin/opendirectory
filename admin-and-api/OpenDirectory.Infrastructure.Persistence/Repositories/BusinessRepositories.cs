@@ -74,6 +74,7 @@ internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigne
             {
                 b.Id,
                 b.Name,
+                b.LocalName,
                 b.CategoryId,
                 CategoryNameEn = b.Category!.NameEn,
                 CategoryNameMy = b.Category.NameMy,
@@ -114,6 +115,7 @@ internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigne
         var items = pageItems.Select(b => new BusinessSummaryDto(
             b.Id,
             b.Name,
+            b.LocalName,
             b.CategoryId,
             b.CategoryNameEn,
             b.CategoryNameMy,
@@ -139,7 +141,7 @@ internal sealed class BusinessRepository(AppDbContext db, IObjectStorageUrlSigne
         var detail = await db.Businesses.AsNoTracking()
             .Where(b => b.Id == id)
             .Select(b => new BusinessDetailDto(
-                b.Id, b.OwnerUserId, b.Name, b.CategoryId, b.Category!.NameEn, b.Category.NameMy, b.Description, b.Phone,
+                b.Id, b.OwnerUserId, b.Name, b.LocalName, b.CategoryId, b.Category!.NameEn, b.Category.NameMy, b.Description, b.Phone, b.ViberUrl, b.TelegramUrl, b.WhatsAppUrl, b.LineUrl,
                 b.Email, b.Website, b.FacebookUrl, b.InstagramUrl, b.TiktokUrl, b.YoutubeUrl, b.Address, b.City, b.State, b.CountryCode, b.MapLocationUrl, b.BannerImageUrl, b.LogoImageUrl, b.GalleryImageUrls,
                 b.Status.ToString(), b.LikeCount, b.FavoriteCount, b.RatingCount, b.RatingAvg,
                 false,

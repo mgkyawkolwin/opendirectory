@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Screen } from '@/components/Layout';
+import { Card, Screen } from '@/components/Layout';
 import { TextField } from '@/components/TextField';
 import { useSubmitSupport } from '@/hooks/useSupport';
 import { useAuth } from '@/store/auth';
@@ -85,6 +85,17 @@ export default function SupportScreen() {
     <Screen edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Card style={styles.faq}>
+            <AppText variant="heading">{t('support.faqTitle')}</AppText>
+            <AppText variant="label" tone="primary" style={styles.faqQuestion}>
+              {t('support.faqQ1')}
+            </AppText>
+            <AppText tone="secondary">{t('support.faqA1')}</AppText>
+            <AppText variant="label" tone="primary" style={styles.faqQuestion}>
+              {t('support.faqQ2')}
+            </AppText>
+            <AppText tone="secondary">{t('support.faqA2')}</AppText>
+          </Card>
           <AppText tone="secondary" style={styles.intro}>
             {t('support.intro')}
           </AppText>
@@ -116,6 +127,8 @@ export default function SupportScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  faq: { marginBottom: spacing.lg },
+  faqQuestion: { marginTop: spacing.md },
   intro: { marginBottom: spacing.lg },
   error: { marginBottom: spacing.md },
   guest: { padding: spacing.lg, gap: spacing.md },

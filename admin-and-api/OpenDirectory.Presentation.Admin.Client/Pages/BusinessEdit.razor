@@ -63,6 +63,9 @@ else
                                           RequiredError="Name is required" MaxLength="200" />
                         </MudItem>
                         <MudItem xs="12" md="4">
+                            <MudTextField @bind-Value="_model.LocalName" Label="Local name (optional)" Variant="Variant.Outlined" MaxLength="200" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
                             <MudSelect T="string" @bind-Value="_model.CategoryId" Label="Category" Variant="Variant.Outlined" Required="true"
                                        RequiredError="Choose a category" Validation="@((Func<string, string?>)(v => string.IsNullOrWhiteSpace(v) ? "Choose a category" : null))">
                                 @foreach (var category in _categories)
@@ -79,18 +82,12 @@ else
                     <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Contact</MudText>
                     <MudGrid Spacing="2">
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Phone" Label="Phone" Variant="Variant.Outlined" MaxLength="50" /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.ViberUrl" Label="Viber" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://..." /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.TelegramUrl" Label="Telegram" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://t.me/..." /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.WhatsAppUrl" Label="WhatsApp" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://wa.me/..." /></MudItem>
+                        <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.LineUrl" Label="LINE" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://line.me/..." /></MudItem>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Email" Label="Email" InputType="InputType.Email" Variant="Variant.Outlined" MaxLength="256" /></MudItem>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_model.Website" Label="Website" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://" /></MudItem>
-                        <MudItem xs="12" md="6">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Header image</MudText>
-                            <InputFile OnChange="OnBannerSelectedAsync" accept="image/*" disabled="@_busy" />
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
-                        </MudItem>
-                        <MudItem xs="12" md="6">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Logo image</MudText>
-                            <InputFile OnChange="OnLogoSelectedAsync" accept="image/*" disabled="@_busy" />
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
-                        </MudItem>
                     </MudGrid>
 
                     <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Social links</MudText>
@@ -117,6 +114,20 @@ else
                         </MudItem>
                         <MudItem xs="12">
                             <MudTextField @bind-Value="_model.MapLocationUrl" @bind-Value:after="OnMapLocationChangedAsync" Label="Map location URL" Variant="Variant.Outlined" MaxLength="500" Placeholder="https://maps.google.com/... or https://maps.apple.com/..." Immediate="true" DebounceInterval="500" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle1" Class="obd-card-title mt-4">Images</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Header image</MudText>
+                            <InputFile OnChange="OnBannerSelectedAsync" accept="image/*" disabled="@_busy" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">Logo image</MudText>
+                            <InputFile OnChange="OnLogoSelectedAsync" accept="image/*" disabled="@_busy" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">PNG, JPG, WEBP or GIF up to 5 MB.</MudText>
                         </MudItem>
                     </MudGrid>
 
@@ -378,11 +389,16 @@ else
         _model = new FormModel
         {
             Name = detail.Name,
+            LocalName = detail.LocalName,
             CategoryId = detail.CategoryId,
             Description = detail.Description,
             Phone = detail.Phone,
             Email = detail.Email,
             Website = detail.Website,
+            ViberUrl = detail.ViberUrl,
+            TelegramUrl = detail.TelegramUrl,
+            WhatsAppUrl = detail.WhatsAppUrl,
+            LineUrl = detail.LineUrl,
             FacebookUrl = detail.FacebookUrl,
             InstagramUrl = detail.InstagramUrl,
             TiktokUrl = detail.TiktokUrl,
@@ -598,7 +614,8 @@ else
             {
                 var created = await Api.CreateAsync(new CreateBusinessRequest
                 {
-                    Name = _model.Name, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    Name = _model.Name, LocalName = _model.LocalName, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    ViberUrl = _model.ViberUrl, TelegramUrl = _model.TelegramUrl, WhatsAppUrl = _model.WhatsAppUrl, LineUrl = _model.LineUrl,
                     Email = _model.Email, Website = _model.Website,
                     FacebookUrl = _model.FacebookUrl, InstagramUrl = _model.InstagramUrl, TiktokUrl = _model.TiktokUrl, YoutubeUrl = _model.YoutubeUrl,
                     Address = _model.Address, City = _model.City,
@@ -613,7 +630,8 @@ else
             {
                 var updated = await Api.UpdateAsync(_detail.Id, new UpdateBusinessRequest
                 {
-                    Name = _model.Name, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    Name = _model.Name, LocalName = _model.LocalName, CategoryId = _model.CategoryId, Description = _model.Description, Phone = _model.Phone,
+                    ViberUrl = _model.ViberUrl, TelegramUrl = _model.TelegramUrl, WhatsAppUrl = _model.WhatsAppUrl, LineUrl = _model.LineUrl,
                     Email = _model.Email, Website = _model.Website,
                     FacebookUrl = _model.FacebookUrl, InstagramUrl = _model.InstagramUrl, TiktokUrl = _model.TiktokUrl, YoutubeUrl = _model.YoutubeUrl,
                     Address = _model.Address, City = _model.City,
@@ -685,9 +703,14 @@ else
     private sealed class FormModel
     {
         public string Name { get; set; } = string.Empty;
+        public string? LocalName { get; set; }
         public string CategoryId { get; set; } = string.Empty;
         public string? Description { get; set; }
         public string? Phone { get; set; }
+        public string? ViberUrl { get; set; }
+        public string? TelegramUrl { get; set; }
+        public string? WhatsAppUrl { get; set; }
+        public string? LineUrl { get; set; }
         public string? Email { get; set; }
         public string? Website { get; set; }
         public string? FacebookUrl { get; set; }

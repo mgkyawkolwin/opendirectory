@@ -48,7 +48,7 @@
         </div>
 </MudPaper>
 
-<MudTable T="BusinessSummaryDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
+<MudTable T="BusinessSummaryDto" @ref="_table" ServerData="LoadAsync" CurrentPage="_paging.Page" RowsPerPage="_paging.PageSize" Hover="true" Elevation="1" Breakpoint="Breakpoint.Xs" HorizontalScrollbar="true"
           RowClass="obd-clickable" OnRowClick="args => Open(args.Item!)">
     <HeaderContent>
         <MudTh>Business</MudTh>
@@ -76,7 +76,13 @@
                         <MudIcon Icon="@Icons.Material.Filled.Storefront" />
                     }
                 </MudAvatar>
-                <span class="obd-truncate">@b.Name</span>
+                <div style="min-width:0">
+                    <div class="obd-truncate">@b.Name</div>
+                    @if (!string.IsNullOrWhiteSpace(b.LocalName))
+                    {
+                        <div class="obd-truncate" style="font-size:.8rem;opacity:.7">@b.LocalName</div>
+                    }
+                </div>
             </div>
         </MudTd>
         <MudTd DataLabel="Category">@b.CategoryNameEn</MudTd>
@@ -136,6 +142,20 @@
 
 @code {
     private MudTable<BusinessSummaryDto> _table = default!;
+    private TablePagingUrl _paging = default!;
+
+    [Parameter, SupplyParameterFromQuery(Name = "page")] public int? PageParam { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "size")] public int? SizeParam { get; set; }
+
+    protected override void OnInitialized() =>
+        _paging = new TablePagingUrl(Navigation, [10, 20, 50, 100]);
+
+    protected override void OnParametersSet()
+    {
+        // Runs before first render (table not bound yet) and on Back/Forward (query changed).
+        if (_paging.Apply(PageParam, SizeParam) && _table is not null)
+            _paging.ApplyToTable(_table);
+    }
     private IReadOnlyList<CategoryDto> _categories = [];
     private IReadOnlyList<CountryDto> _countries = [];
     private string _search = string.Empty;
@@ -164,6 +184,8 @@
 
     private async Task<TableData<BusinessSummaryDto>> LoadAsync(TableState state, CancellationToken ct)
     {
+        _paging.Track(state.Page, state.PageSize);
+
         try
         {
             _error = null;
