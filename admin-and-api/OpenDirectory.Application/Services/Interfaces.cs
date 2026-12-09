@@ -1,5 +1,6 @@
 using OpenDirectory.Application.Contracts.Api;
 using OpenDirectory.Application.Contracts.Admin;
+using OpenDirectory.Domain.Enums;
 
 namespace OpenDirectory.Application.Services;
 
@@ -76,6 +77,7 @@ public interface IEngagementService
     Task<BusinessEngagementDto> RateAsync(string businessId, RateBusinessRequest request, CancellationToken ct);
     Task<BusinessEngagementDto> RemoveRatingAsync(string businessId, CancellationToken ct);
     Task<PagedResult<RatingDto>> GetRatingsAsync(string businessId, int page, int pageSize, CancellationToken ct);
+    Task<RatingReportSubmittedDto> ReportRatingAsync(string ratingId, ReportRatingRequest request, CancellationToken ct);
 }
 
 public interface IAdminService
@@ -92,6 +94,12 @@ public interface IAdminService
     Task<PagedResult<BusinessSummaryDto>> GetBusinessesAsync(AdminBusinessListRequest request, CancellationToken ct);
     Task<BusinessDetailDto> UpdateBusinessStatusAsync(string id, UpdateBusinessStatusRequest request, CancellationToken ct);
     Task<PagedResult<ActivityLogDto>> GetActivityAsync(ActivityQuery query, CancellationToken ct);
+    Task<PagedResult<AdminRatingReportDto>> GetRatingReportsAsync(AdminRatingReportQuery query, CancellationToken ct);
+    Task<AdminRatingReportDto> UpdateRatingReportAsync(string id, AdminUpdateRatingReportRequest request, CancellationToken ct);
+    Task<PagedResult<AdminBusinessReportDto>> GetBusinessReportsAsync(AdminBusinessReportQuery query, CancellationToken ct);
+    Task DeleteBusinessReportAsync(string id, CancellationToken ct);
+    Task SetBusinessReportStatusAsync(string id, BusinessReportStatus status, CancellationToken ct);
+    Task SetReportedBusinessStatusAsync(string id, bool isActive, CancellationToken ct);
 }
 
 public interface ISupportService
@@ -126,4 +134,18 @@ public interface IPageActivityService
 {
     /// <summary>Records a page access. Never throws: logging failures must not break the request.</summary>
     Task RecordAsync(Abstractions.PageActivityEntry entry, CancellationToken ct);
+}
+
+public interface IBusinessReportService
+{
+    Task<BusinessReportSubmittedDto> SubmitAsync(string businessId, SubmitBusinessReportRequest request, CancellationToken ct);
+}
+
+public interface IBannerService
+{
+    Task<IReadOnlyList<BannerDto>> GetActiveAsync(CancellationToken ct);
+    Task<IReadOnlyList<AdminBannerDto>> GetAllAsync(CancellationToken ct);
+    Task<AdminBannerDto> CreateAsync(AdminBannerUpsertRequest request, CancellationToken ct);
+    Task<AdminBannerDto> UpdateAsync(string id, AdminBannerUpsertRequest request, CancellationToken ct);
+    Task DeleteAsync(string id, CancellationToken ct);
 }

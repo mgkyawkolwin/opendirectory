@@ -4,6 +4,7 @@ using OpenDirectory.Application.Abstractions;
 using OpenDirectory.Domain.Entities;
 using OpenDirectory.Domain.Enums;
 using OpenDirectory.Application.Contracts.Api;
+using OpenDirectory.Application.Contracts.Admin;
 using OpenDirectory.Application.Queries;
 
 namespace OpenDirectory.Infrastructure.Persistence.Repositories;
@@ -358,6 +359,65 @@ internal sealed class EngagementRepository(AppDbContext db, IObjectStorageUrlSig
             .ToListAsync(ct);
         items = items.Select(r => r with { UserAvatarUrl = signer.SignReadUrl(r.UserAvatarUrl) }).ToList();
         return new PagedResult<RatingDto>(items, page, pageSize, total);
+    }
+
+    public Task<BusinessRating?> GetRatingAsync(string ratingId, CancellationToken ct)
+    {
+        if (!IsValidId(ratingId)) return Task.FromResult<BusinessRating?>(null);
+        return db.BusinessRatings.FirstOrDefaultAsync(r => r.Id == ratingId, ct);
+    }
+
+    public Task<RatingReport?> FindRatingReportAsync(string ratingId, string reporterUserId, CancellationToken ct)
+    {
+        if (!IsValidId(ratingId) || !IsValidId(reporterUserId)) return Task.FromResult<RatingReport?>(null);
+        return db.RatingReports.FirstOrDefaultAsync(r => r.RatingId == ratingId && r.ReporterUserId == reporterUserId, ct);
+    }
+
+    public Task<RatingReport?> GetRatingReportAsync(string id, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return Task.FromResult<RatingReport?>(null);
+        return db.RatingReports.FirstOrDefaultAsync(r => r.Id == id, ct);
+    }
+
+    public void Add(RatingReport report) => db.RatingReports.Add(report);
+
+    public async Task<PagedResult<AdminRatingReportDto>> SearchRatingReportsAsync(AdminRatingReportQuery query, CancellationToken ct)
+    {
+        var reportsQuery = db.RatingReports.AsNoTracking();
+        if (query.Status.HasValue)
+            reportsQuery = reportsQuery.Where(r => r.Status == query.Status.Value);
+
+        var reports = await reportsQuery.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct);
+        var items = new List<AdminRatingReportDto>();
+
+        foreach (var report in reports)
+        {
+            var rating = await db.BusinessRatings.AsNoTracking().FirstOrDefaultAsync(r => r.Id == report.RatingId, ct);
+            if (rating is null) continue;
+            var business = await db.Businesses.AsNoTracking().FirstOrDefaultAsync(b => b.Id == rating.BusinessId, ct);
+            var ratingUser = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == rating.UserId, ct);
+            var reporter = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == report.ReporterUserId, ct);
+
+            var dto = new AdminRatingReportDto(
+                report.Id, rating.Id, rating.BusinessId, business?.Name ?? "Unknown business",
+                rating.UserId, ratingUser?.DisplayName ?? "Unknown user", rating.Rating, rating.Comment,
+                report.ReporterUserId, reporter?.DisplayName ?? "Unknown user", report.Reason,
+                report.Status.ToString(), report.CreatedAt, report.ReviewedAt, report.RowVersion);
+
+            var needle = query.Search?.Trim();
+            if (!string.IsNullOrWhiteSpace(needle) &&
+                !dto.BusinessName.Contains(needle, StringComparison.OrdinalIgnoreCase) &&
+                !dto.RatingUserDisplayName.Contains(needle, StringComparison.OrdinalIgnoreCase) &&
+                !dto.ReporterDisplayName.Contains(needle, StringComparison.OrdinalIgnoreCase) &&
+                !(dto.Comment?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false))
+                continue;
+
+            items.Add(dto);
+        }
+
+        var total = items.Count;
+        var paged = items.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList();
+        return new PagedResult<AdminRatingReportDto>(paged, query.Page, query.PageSize, total);
     }
 
     private async Task AdjustLikeCountInternalAsync(string businessId, int delta, CancellationToken ct)

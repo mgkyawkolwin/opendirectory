@@ -112,6 +112,29 @@ public sealed class EngagementService(
         return await engagement.GetRatingsAsync(businessId, p, s, ct);
     }
 
+    public async Task<RatingReportSubmittedDto> ReportRatingAsync(string ratingId, ReportRatingRequest request, CancellationToken ct)
+    {
+        var reporterId = currentUser.UserId ?? throw new UnauthorizedAppException(ErrorCodes.InvalidCredentials, "Authentication required.");
+        var rating = await engagement.GetRatingAsync(ratingId, ct)
+            ?? throw new NotFoundException(ErrorCodes.RatingNotFound, "Rating not found.");
+
+        var existing = await engagement.FindRatingReportAsync(ratingId, reporterId, ct);
+        if (existing is not null)
+            return new RatingReportSubmittedDto(existing.Id, existing.Status.ToString());
+
+        var report = new RatingReport
+        {
+            RatingId = rating.Id,
+            ReporterUserId = reporterId,
+            Reason = request.Reason.NullIfBlank(),
+            Status = RatingReportStatus.Pending
+        };
+        engagement.Add(report);
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Rating {RatingId} reported by {UserId}", ratingId, reporterId);
+        return new RatingReportSubmittedDto(report.Id, report.Status.ToString());
+    }
+
     /// <summary>Queues an in-app message for the business owner (saved with the caller's next SaveChanges).</summary>
     private async Task NotifyOwnerAsync(Business business, string actorId, Func<User, string, string, Notification> build, CancellationToken ct)
     {

@@ -176,28 +176,59 @@ internal sealed class PageActivityRepository(IDbContextFactory<AppDbContext> fac
         await using var context = await factory.CreateDbContextAsync(ct);
         var logs = context.PageActivityLogs.AsNoTracking().AsQueryable();
 
+        // Keep provider-safe date/platform filtering in the database, then perform text
+        // search and user resolution in memory because MongoDB LINQ cannot translate
+        // these join and case-normalization expressions.
         if (q.From.HasValue) logs = logs.Where(a => a.AccessedAt >= q.From.Value);
         if (q.To.HasValue) logs = logs.Where(a => a.AccessedAt < q.To.Value);
-        if (!string.IsNullOrEmpty(q.Platform)) logs = logs.Where(a => a.Platform == q.Platform);
-        if (!string.IsNullOrEmpty(q.Search))
+        if (!string.IsNullOrWhiteSpace(q.Platform))
+            logs = logs.Where(a => a.Platform == q.Platform);
+
+        var filtered = await logs.ToListAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(q.Search))
         {
-            var search = q.Search.ToLowerInvariant();
-            logs = logs.Where(a => a.PageName.ToLower().Contains(search)
-                || a.Path.ToLower().Contains(search)
-                || (a.DeviceId != null && a.DeviceId.ToLower().Contains(search))
-                || (a.IpAddress != null && a.IpAddress.ToLower().Contains(search)));
+            var search = q.Search.Trim();
+            filtered = filtered.Where(a =>
+                (a.PageName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (a.Path?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (a.DeviceId?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (a.IpAddress?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (a.QueryString?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
         }
 
-        var total = await logs.CountAsync(ct);
-        var items = await (
-                from a in logs.OrderByDescending(a => a.AccessedAt).ThenBy(a => a.Id)
-                    .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
-                join u in context.Users.AsNoTracking() on a.UserId equals u.Id into users
-                from u in users.DefaultIfEmpty()
-                orderby a.AccessedAt descending, a.Id
-                select new ActivityLogDto(a.Id, a.UserId, u != null ? u.Email : null, a.PageName, a.HttpMethod, a.Path,
-                    a.DeviceId, a.Platform, a.AppLanguage, a.IpAddress, a.AccessedAt))
-            .ToListAsync(ct);
+        var ordered = filtered
+            .OrderByDescending(a => a.AccessedAt)
+            .ThenBy(a => a.Id)
+            .ToList();
+
+        var total = ordered.Count;
+        var pageLogs = ordered.Skip((q.Page - 1) * q.PageSize).Take(q.PageSize).ToList();
+        var userIds = pageLogs.Where(a => !string.IsNullOrWhiteSpace(a.UserId))
+            .Select(a => a.UserId!)
+            .Distinct()
+            .ToList();
+
+        var usersById = new Dictionary<string, User>();
+        foreach (var userId in userIds)
+        {
+            var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is not null) usersById[userId] = user;
+        }
+
+        var items = pageLogs.Select(a => new ActivityLogDto(
+            a.Id,
+            a.UserId,
+            a.UserId is not null && usersById.TryGetValue(a.UserId, out var user) ? user.Email : null,
+            a.PageName,
+            a.HttpMethod,
+            a.Path,
+            a.DeviceId,
+            a.Platform,
+            a.AppLanguage,
+            a.IpAddress,
+            a.AccessedAt)).ToList();
+
         return new PagedResult<ActivityLogDto>(items, q.Page, q.PageSize, total);
     }
 }

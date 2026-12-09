@@ -272,3 +272,15 @@ public sealed class AdminReplySupportRequestValidator : AbstractValidator<AdminR
         RuleFor(x => x.Message).Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Reply cannot be empty.").MaximumLength(1000);
     }
 }
+
+public sealed class SubmitBusinessReportRequestValidator : AbstractValidator<SubmitBusinessReportRequest>
+{
+    public SubmitBusinessReportRequestValidator()
+    {
+        RuleFor(x => x.ReportType).IsInEnum();
+        RuleFor(x => x.Name).MaximumLength(100);
+        RuleFor(x => x.Phone).MaximumLength(50);
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Message).MaximumLength(2000);
+    }
+}

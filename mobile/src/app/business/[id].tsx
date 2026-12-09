@@ -283,6 +283,19 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
         />
       ) : null}
 
+      {business.status === 'Approved' ? (
+        <Button
+          testID="report-business"
+          variant="danger"
+          icon="warning-outline"
+          title={t('businessReport.button')}
+          onPress={() => {
+            if (!requireAuth(t('businessReport.signInRequired'))) return;
+            router.push({ pathname: '/business/report/[id]', params: { id: business.id } });
+          }}
+        />
+      ) : null}
+
       {business.description ? (
         <Card style={styles.section}>
           <AppText variant="heading">{t('business.about')}</AppText>
@@ -344,7 +357,25 @@ function DetailHeader({ business }: { business: BusinessDetail }) {
 }
 
 function ReviewItem({ review }: { review: Rating }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
+  const requireAuth = useRequireAuth();
+  const [reported, setReported] = useState(false);
+  const [reporting, setReporting] = useState(false);
+
+  const report = () => {
+    if (!requireAuth(t('business.reportSignIn'))) return;
+    if (reported || reporting) return;
+    setReporting(true);
+    void businessApi.reportRating(review.id)
+      .then(() => {
+        setReported(true);
+        toast.success(t('business.reportSubmitted'));
+      })
+      .catch((e) => toast.error(errorMessage(e)))
+      .finally(() => setReporting(false));
+  };
+
   return (
     <View style={[styles.review, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       <Avatar name={review.userDisplayName} uri={review.userAvatarUrl} size={36} />
@@ -355,6 +386,15 @@ function ReviewItem({ review }: { review: Rating }) {
         <AppText variant="caption" tone="secondary">
           {new Date(review.updatedAt).toLocaleDateString()}
         </AppText>
+        <Button
+          testID={`report-review-${review.id}`}
+          title={reported ? t('business.reported') : t('business.report')}
+          icon="flag-outline"
+          variant="ghost"
+          loading={reporting}
+          disabled={reported}
+          onPress={report}
+        />
       </View>
     </View>
   );
@@ -450,4 +490,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  reportButton: { marginLeft: 'auto' },
 });

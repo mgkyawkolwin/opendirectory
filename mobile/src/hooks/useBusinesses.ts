@@ -1,5 +1,5 @@
 import { InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { businessApi, ListKind } from '@/api/endpoints';
+import { bannerApi, businessApi, ListKind } from '@/api/endpoints';
 import type {
   BusinessDetail,
   BusinessEngagement,
@@ -101,5 +101,22 @@ export function useRateBusiness(id: string) {
       apply(id, e);
       void queryClient.invalidateQueries({ queryKey: queryKeys.ratings(id) });
     },
+  });
+}
+
+/** Active banners for the current user. */
+export function useActiveBanners() {
+  return useInfiniteQuery({
+    queryKey: ['banners', 'active'],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => bannerApi.list('active', pageParam),
+    getNextPageParam: (last: PagedResult) => (last.hasMore ? last.page + 1 : undefined),
+  });
+}
+
+export function useBanners() {
+  return useQuery({
+    queryKey: ['banners'],
+    queryFn: bannerApi.list,
   });
 }

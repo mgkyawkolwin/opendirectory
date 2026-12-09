@@ -1,14 +1,15 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Layout';
 import { LanguageSelect, ThemeSelect } from '@/components/PreferenceSelects';
 import { spacing } from '@/theme';
+import appConfig from '../../app.json';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
+  const appVersion = appConfig.expo.version;
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
@@ -17,7 +18,7 @@ export default function SettingsScreen() {
         <ThemeSelect label={t('settings.darkMode')} />
 
         <AppText testID="app-version" variant="caption" tone="secondary" style={styles.version}>
-          {t('profile.version')} {Constants.expoConfig?.version ?? '1.0.0'}
+          {t('profile.version')} {appVersion}
         </AppText>
       </ScrollView>
     </Screen>

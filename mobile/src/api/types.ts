@@ -6,6 +6,7 @@ export type SocialProvider = 'Google' | 'Facebook';
 export type VerificationStatus = 'Unverified' | 'Pending' | 'Verified' | 'Rejected';
 export type ClaimStatus = 'Pending' | 'Approved' | 'Rejected';
 export type MediaKind = 'Banner' | 'Logo' | 'Gallery' | 'Avatar' | 'IdDocument' | 'ClaimDocument';
+export type BusinessReportType = 'FraudScamFake' | 'Duplicate';
 
 export interface User {
   id: string;
@@ -233,4 +234,21 @@ export interface BusinessListParams {
   city?: string;
   minRating?: number;
   sort?: BusinessSort;
+}
+
+export interface RatingReportSubmitted {
+  id: string;
+  status: string;
+}
+
+export interface BusinessReportSubmitted {
+  id: string;
+  createdAt: string;
+}
+
+export interface Banner {
+  id: string;
+  title: string | null;
+  imageUrls: string[];
+  sortOrder: number;
 }

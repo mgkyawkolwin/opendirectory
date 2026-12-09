@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -56,9 +56,30 @@ function HeaderActions() {
   );
 }
 
+function AppHeaderTitle({ title }: { title: string }) {
+  const { colors } = useTheme();
+
+  return (
+    <View style={styles.appTitle}>
+      <Image
+        testID="app-header-logo"
+        source={require('../../../assets/logo.png')}
+        style={styles.appLogo}
+        resizeMode="contain"
+        accessibilityLabel="Open Directory"
+        accessibilityIgnoresInvertColors
+      />
+      <Text style={[styles.appTitleText, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 18, marginRight: 16 },
   dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+  appTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  appLogo: { width: 32, height: 32 },
+  appTitleText: { fontSize: 18, fontWeight: '700', lineHeight: 22 },
 });
 
 export default function TabsLayout() {
@@ -82,7 +103,13 @@ export default function TabsLayout() {
         },
       })}
     >
-      <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerTitle: t('common.appName') }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.home'),
+          headerTitle: () => <AppHeaderTitle title={t('common.appName')} />,
+        }}
+      />
       <Tabs.Screen name="explore" options={{ title: t('tabs.explore') }} />
       <Tabs.Screen name="favorites" options={{ title: t('tabs.favorites') }} />
       <Tabs.Screen name="claims" options={{ title: t('tabs.claims') }} />

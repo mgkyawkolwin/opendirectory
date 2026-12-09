@@ -95,6 +95,10 @@ export default function SupportScreen() {
               {t('support.faqQ2')}
             </AppText>
             <AppText tone="secondary">{t('support.faqA2')}</AppText>
+            <AppText variant="label" tone="primary" style={styles.faqQuestion}>
+              {t('support.faqQ3')}
+            </AppText>
+            <AppText tone="secondary">{t('support.faqA3')}</AppText>
           </Card>
           <AppText tone="secondary" style={styles.intro}>
             {t('support.intro')}

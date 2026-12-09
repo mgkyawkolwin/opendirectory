@@ -61,3 +61,24 @@ public enum SupportMessageStatus
     Read,
     Replied
 }
+
+/// <summary>Review status for a reported rating/comment.</summary>
+public enum RatingReportStatus
+{
+    Pending,
+    Resolved,
+    Unrelevant,
+    Duplicate
+}
+
+public enum BusinessReportType
+{
+    FraudScamFake,
+    Duplicate
+}
+
+public enum BusinessReportStatus
+{
+    Pending,
+    Reviewed
+}

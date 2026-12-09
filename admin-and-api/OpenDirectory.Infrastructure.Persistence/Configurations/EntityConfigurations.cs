@@ -254,3 +254,57 @@ internal sealed class PageActivityLogConfiguration() : BaseConfiguration<PageAct
         b.HasIndex(e => new { e.PageName, e.AccessedAt });
     }
 }
+
+internal sealed class RatingReportConfiguration() : BaseConfiguration<RatingReport>
+{
+    protected override void ConfigureEntity(EntityTypeBuilder<RatingReport> b)
+    {
+        b.Property(e => e.Status).HasMaxLength(20);
+        b.Property(e => e.Reason).HasMaxLength(2000);
+        b.Property(e => e.ReviewedAt).HasPrecision(6);
+        b.HasIndex(e => new { e.RatingId, e.ReporterUserId }).IsUnique();
+        b.HasIndex(e => new { e.Status, e.CreatedAt });
+        b.HasOne(e => e.Rating).WithMany().HasForeignKey(e => e.RatingId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(e => e.Reporter).WithMany().HasForeignKey(e => e.ReporterUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BusinessReportConfiguration() : BaseConfiguration<BusinessReport>
+{
+    protected override void ConfigureEntity(EntityTypeBuilder<BusinessReport> b)
+    {
+        b.Property(e => e.ReportType).HasMaxLength(30);
+        b.Property(e => e.Status).HasMaxLength(20);
+        b.Property(e => e.Name).HasMaxLength(100);
+        b.Property(e => e.Email).HasMaxLength(256);
+        b.Property(e => e.Phone).HasMaxLength(50);
+        b.Property(e => e.Message).HasMaxLength(2000);
+        b.Property(e => e.ReviewedAt).HasPrecision(6);
+        b.HasIndex(e => new { e.BusinessId, e.CreatedAt });
+        b.HasIndex(e => new { e.UserId, e.CreatedAt });
+        b.HasIndex(e => new { e.Status, e.CreatedAt });
+        b.HasOne(e => e.Business).WithMany().HasForeignKey(e => e.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BannerEntryConfiguration() : BaseConfiguration<BannerEntry>
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    protected override void ConfigureEntity(EntityTypeBuilder<BannerEntry> b)
+    {
+        b.Property(e => e.Title).HasMaxLength(200);
+        b.Property(e => e.ImageObjectNames)
+            .HasConversion(
+                value => JsonSerializer.Serialize(value, JsonOptions),
+                value => string.IsNullOrWhiteSpace(value)
+                    ? new List<string>()
+                    : JsonSerializer.Deserialize<List<string>>(value, JsonOptions) ?? new List<string>())
+            .Metadata.SetValueComparer(new ValueComparer<List<string>>(
+                (left, right) => left!.SequenceEqual(right!),
+                value => value.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode(StringComparison.Ordinal))),
+                value => value.ToList()));
+        b.HasIndex(e => new { e.IsActive, e.SortOrder, e.CreatedAt });
+    }
+}

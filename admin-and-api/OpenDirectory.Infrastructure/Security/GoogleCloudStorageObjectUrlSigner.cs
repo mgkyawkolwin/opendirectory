@@ -63,7 +63,7 @@ internal sealed class GoogleCloudStorageObjectUrlSigner : IObjectStorageUrlSigne
 
         try
         {
-            return _urlSigner.Sign(_bucketName, normalizedObjectName, TimeSpan.FromMinutes(1));
+            return _urlSigner.Sign(_bucketName, normalizedObjectName, TimeSpan.FromMinutes(10));
         }
         catch (Exception ex)
         {

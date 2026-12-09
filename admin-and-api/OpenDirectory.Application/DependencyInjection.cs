@@ -19,10 +19,12 @@ public static class DependencyInjection
         services.AddScoped<ICatalogAdminService, CatalogAdminService>();
         services.AddScoped<IBusinessService, BusinessService>();
         services.AddScoped<IEngagementService, EngagementService>();
+        services.AddScoped<IBusinessReportService, BusinessReportService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IAdminAuthService, AdminAuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IPageActivityService, PageActivityService>();
+        services.AddScoped<IBannerService, BannerService>();
         return services;
     }
 }

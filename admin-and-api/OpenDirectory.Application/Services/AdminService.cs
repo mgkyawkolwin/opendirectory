@@ -16,6 +16,8 @@ public sealed class AdminService(
     IUserRepository users,
     IBusinessRepository businesses,
     IClaimRepository claims,
+    IEngagementRepository engagement,
+    IBusinessReportRepository businessReports,
     INotificationRepository notifications,
     IRefreshTokenRepository refreshTokens,
     IPageActivityRepository activity,
@@ -232,6 +234,91 @@ public sealed class AdminService(
             Search = query.Search.NullIfBlank(),
             Platform = query.Platform.NullIfBlank()
         }, ct);
+    }
+
+    public Task<PagedResult<AdminRatingReportDto>> GetRatingReportsAsync(AdminRatingReportQuery query, CancellationToken ct)
+    {
+        RequireAdmin();
+        var (page, size) = Paging.Normalize(query.Page, query.PageSize);
+        return engagement.SearchRatingReportsAsync(query with { Page = page, PageSize = size, Search = query.Search.NullIfBlank() }, ct);
+    }
+
+    public async Task<AdminRatingReportDto> UpdateRatingReportAsync(string id, AdminUpdateRatingReportRequest request, CancellationToken ct)
+    {
+        RequireAdmin();
+        var report = await engagement.GetRatingReportAsync(id, ct)
+            ?? throw new NotFoundException(ErrorCodes.RatingNotFound, "Rating report not found.");
+
+        unitOfWork.SetExpectedRowVersion(report, request.RowVersion);
+        var before = await engagement.SearchRatingReportsAsync(new AdminRatingReportQuery { Page = 1, PageSize = int.MaxValue }, ct);
+        var existingDto = before.Items.FirstOrDefault(r => r.Id == id);
+        report.Status = request.Status;
+        report.ReviewedAt = clock.UtcNow;
+
+        if (request.RemoveRating)
+        {
+            var rating = await engagement.GetRatingAsync(report.RatingId, ct);
+            if (rating is not null)
+            {
+                engagement.Remove(rating);
+                await unitOfWork.SaveChangesAsync(ct);
+                await engagement.RecalculateRatingAsync(rating.BusinessId, ct);
+            }
+            else
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+        }
+        else
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+
+        return existingDto is null
+            ? throw new NotFoundException(ErrorCodes.RatingNotFound, "Rating report not found.")
+            : existingDto with { Status = request.Status.ToString(), ReviewedAt = report.ReviewedAt, RowVersion = report.RowVersion };
+    }
+
+    public Task<PagedResult<AdminBusinessReportDto>> GetBusinessReportsAsync(AdminBusinessReportQuery query, CancellationToken ct)
+    {
+        RequireAdmin();
+        var (page, size) = Paging.Normalize(query.Page, query.PageSize);
+        return businessReports.SearchAsync(query with
+        {
+            Page = page,
+            PageSize = size,
+            Search = query.Search.NullIfBlank()
+        }, ct);
+    }
+
+    public async Task DeleteBusinessReportAsync(string id, CancellationToken ct)
+    {
+        RequireAdmin();
+        var report = await businessReports.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business report not found.");
+        businessReports.Remove(report);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task SetBusinessReportStatusAsync(string id, BusinessReportStatus status, CancellationToken ct)
+    {
+        RequireAdmin();
+        var report = await businessReports.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business report not found.");
+        report.Status = status;
+        report.ReviewedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task SetReportedBusinessStatusAsync(string reportId, bool isActive, CancellationToken ct)
+    {
+        RequireAdmin();
+        var report = await businessReports.GetByIdAsync(reportId, ct)
+            ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business report not found.");
+        var business = await businesses.GetByIdAsync(report.BusinessId, ct)
+            ?? throw new NotFoundException(ErrorCodes.BusinessNotFound, "Business not found.");
+        business.Status = isActive ? BusinessStatus.Approved : BusinessStatus.Disabled;
+        await unitOfWork.SaveChangesAsync(ct);
     }
 
     private async Task<User> LoadUserAsync(string id, CancellationToken ct) =>

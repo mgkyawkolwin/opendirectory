@@ -1,6 +1,6 @@
 const en = {
   common: {
-    appName: 'Open Business Directory',
+    appName: 'Open Directory',
     loading: 'Loading…',
     retry: 'Try again',
     cancel: 'Cancel',
@@ -83,7 +83,7 @@ const en = {
     profilePhoto: 'Profile photo',
   },
   home: {
-    recentlyAdded: 'Recently added',
+    recentBusinesses: 'Recent Businesses',
   },
   explore: {
     searchPlaceholder: 'Search by name, description or city',
@@ -137,6 +137,10 @@ const en = {
     reviews: 'Reviews',
     noReviews: 'No reviews yet',
     noReviewsHint: 'Be the first to share your experience.',
+    report: 'Report',
+    reported: 'Reported',
+    reportSubmitted: 'Report submitted for review.',
+    reportSignIn: 'Please sign in to report this review.',
     ownerNotice: 'You own this business.',
     statusNotice: 'This business is not public yet.',
     noFavorites: 'No favorites yet',
@@ -296,10 +300,12 @@ const en = {
     signInRequired: 'Sign in to contact support. Replies are delivered to your notifications.',
     send: 'Send',
     faqTitle: 'Frequently asked questions',
-    faqQ1: 'Someone has listed my business. What can I do?',
-    faqA1: 'If you find a listing for your business that you did not create, open the listing and tap "Claim my business" to request ownership. Our team will review your request. If any details are wrong, send us a message using the form below.',
-    faqQ2: 'How can I claim my business?',
-    faqA2: 'Sign in, find your business in the app, and open its listing. Tap "Claim my business" and submit the request. The listing must be approved before it can be claimed. Our team will review your request.',
+    faqQ1: 'How do I claim my business?',
+    faqA1: 'Sign in, open the business listing, and tap "Claim my business." Submit the requested details and documents. Our team will review the claim before ownership is transferred.',
+    faqQ2: 'How do I report a false or duplicate listing?',
+    faqA2: 'Sign in, open the business listing, and tap "Report This Business." Choose Fraud / Scam / Fake or Duplicate, then add an optional name, email, phone number, or message.',
+    faqQ3: 'My business listing contains incorrect information. What should I do?',
+    faqA3: 'Open the listing and use "Claim my business" if you own the business. You can explain the incorrect details in the claim notes or contact our team using the form below.',
   },
   notifications: {
     bell: 'Notifications',
@@ -343,6 +349,23 @@ const en = {
     CLAIM_NOT_EDITABLE: 'This claim has already been reviewed.',
     ALREADY_OWNER: 'You already own this business.',
     NOTIFICATION_NOT_FOUND: 'This message could not be found.',
+  },
+  businessReport: {
+    button: 'Report This Business',
+    title: 'Report this business',
+    intro: 'Tell us if this listing appears fraudulent, fake, duplicate or otherwise misleading.',
+    reportType: 'Report type',
+    selectType: 'Select a report type',
+    typeRequired: 'Select a report type.',
+    typeFraud: 'Fraud / Scam / Fake',
+    typeDuplicate: 'Duplicate',
+    name: 'Name (optional)',
+    email: 'Email (optional)',
+    phone: 'Phone (optional)',
+    message: 'Message (optional)',
+    submit: 'Submit report',
+    submitted: 'Business report submitted.',
+    signInRequired: 'Please sign in to report this business.',
   },
 };
 

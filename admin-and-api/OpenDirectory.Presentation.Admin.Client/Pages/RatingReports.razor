@@ -1,0 +1,101 @@
+@page "/rating-reports"
+@inject IRatingReportsApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Rating reports · Open Business Directory</PageTitle>
+<PageHeading Title="Rating reports" Subtitle="Review offensive comments reported by users" />
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="d-flex flex-wrap align-center" style="gap:12px">
+        <MudTextField T="string" @bind-Value="_search" Placeholder="Search business, reviewer or reporter" Immediate="true" DebounceInterval="400"
+                      OnDebounceIntervalElapsed="ReloadAsync" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:260px;flex:1" />
+        <MudSelect T="string" Value="_status" ValueChanged="OnStatusChanged" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px">
+            <MudSelectItem Value="@("all")">All</MudSelectItem>
+            <MudSelectItem Value="@("Pending")">Pending</MudSelectItem>
+            <MudSelectItem Value="@("Resolved")">Resolved</MudSelectItem>
+            <MudSelectItem Value="@("Unrelevant")">Unrelevant</MudSelectItem>
+            <MudSelectItem Value="@("Duplicate")">Duplicate</MudSelectItem>
+        </MudSelect>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" aria-label="Reload" />
+    </div>
+</MudPaper>
+
+<MudTable T="AdminRatingReportDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" HorizontalScrollbar="true">
+    <HeaderContent>
+        <MudTh>Business</MudTh><MudTh>Review</MudTh><MudTh>Reporter</MudTh><MudTh>Status</MudTh><MudTh>Reported</MudTh><MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="r">
+        <MudTd DataLabel="Business">
+            <div>@r.BusinessName</div>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Rating: @r.Rating/5</MudText>
+        </MudTd>
+        <MudTd DataLabel="Review">
+            <b>@r.RatingUserDisplayName</b>
+            <MudText Typo="Typo.body2">@(string.IsNullOrWhiteSpace(r.Comment) ? "No comment" : r.Comment)</MudText>
+        </MudTd>
+        <MudTd DataLabel="Reporter">
+            <div>@r.ReporterDisplayName</div>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(r.Reason) ? "No reason" : r.Reason)</MudText>
+        </MudTd>
+        <MudTd DataLabel="Status"><StatusChip Status="@r.Status" /></MudTd>
+        <MudTd DataLabel="Reported">@Format.Relative(r.CreatedAt)</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudStack Row="true" Spacing="1">
+                <MudButton Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Disabled="@_busy" OnClick="() => UpdateAsync(r, RatingReportStatus.Resolved, false)">Resolved</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@_busy" OnClick="() => UpdateAsync(r, RatingReportStatus.Unrelevant, false)">Unrelevant</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@_busy" OnClick="() => UpdateAsync(r, RatingReportStatus.Duplicate, false)">Duplicate</MudButton>
+                <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Disabled="@_busy" OnClick="() => UpdateAsync(r, RatingReportStatus.Resolved, true)">Remove rating</MudButton>
+            </MudStack>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-6 mud-text-secondary">No rating reports match the filters.</MudText></NoRecordsContent>
+    <LoadingContent><MudText Class="pa-6 mud-text-secondary">Loading…</MudText></LoadingContent>
+    <PagerContent><MudTablePager PageSizeOptions="new[] { 10, 20, 50, 100 }" /></PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<AdminRatingReportDto> _table = default!;
+    private string _search = string.Empty;
+    private string _status = "all";
+    private bool _busy;
+
+    private async Task<TableData<AdminRatingReportDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        try
+        {
+            var result = await Api.ListAsync(_search,
+                Enum.TryParse<RatingReportStatus>(_status, out var status) ? status : null,
+                state.Page + 1, state.PageSize, ct);
+            return new TableData<AdminRatingReportDto> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (OperationCanceledException)
+        {
+            return new TableData<AdminRatingReportDto> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private Task ReloadAsync() => _table.ReloadServerData();
+    private Task OnStatusChanged(string value) { _status = value; return ReloadAsync(); }
+
+    private async Task UpdateAsync(AdminRatingReportDto report, RatingReportStatus status, bool removeRating)
+    {
+        _busy = true;
+        try
+        {
+            await Api.UpdateAsync(report.Id, new AdminUpdateRatingReportRequest
+            {
+                Status = status,
+                RemoveRating = removeRating,
+                RowVersion = report.RowVersion
+            });
+            Snackbar.Add(removeRating ? "Rating removed and report resolved." : $"Report marked {status}.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Display, Severity.Error);
+        }
+        finally { _busy = false; }
+    }
+}

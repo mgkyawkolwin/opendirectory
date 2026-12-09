@@ -92,3 +92,41 @@ public class BusinessRating : BaseEntity
     public int Rating { get; set; }
     public string? Comment { get; set; }
 }
+
+public class RatingReport : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string RatingId { get; set; }
+    public BusinessRating? Rating { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string ReporterUserId { get; set; }
+    public User? Reporter { get; set; }
+    public RatingReportStatus Status { get; set; } = RatingReportStatus.Pending;
+    public string? Reason { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
+public class BusinessReport : BaseEntity
+{
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string BusinessId { get; set; } = string.Empty;
+    public Business? Business { get; set; }
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; } = string.Empty;
+    public User? User { get; set; }
+    public BusinessReportType ReportType { get; set; }
+    public string? Name { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Message { get; set; }
+    public BusinessReportStatus Status { get; set; } = BusinessReportStatus.Pending;
+    public DateTime? ReviewedAt { get; set; }
+}
+
+public class BannerEntry : BaseEntity
+{
+    public string? Title { get; set; }
+    public List<string> ImageObjectNames { get; set; } = [];
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+}

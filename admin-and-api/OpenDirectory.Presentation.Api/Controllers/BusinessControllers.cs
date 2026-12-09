@@ -6,12 +6,13 @@ using OpenDirectory.Application.Abstractions;
 using OpenDirectory.Application.Services;
 using OpenDirectory.Application.Contracts.Api;
 using OpenDirectory.Application.Contracts.Admin;
+using OpenDirectory.Domain.Enums;
 
 namespace OpenDirectory.Presentation.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/businesses")]
-public sealed class BusinessesController(IBusinessService businesses, IEngagementService engagement, IMapLinkPreviewResolver mapPreviewResolver) : ControllerBase
+public sealed class BusinessesController(IBusinessService businesses, IEngagementService engagement, IMapLinkPreviewResolver mapPreviewResolver, IBusinessReportService reports) : ControllerBase
 {
     [HttpGet]
     [PageActivity("Explore")]
@@ -86,6 +87,16 @@ public sealed class BusinessesController(IBusinessService businesses, IEngagemen
     public async Task<ActionResult<BusinessEngagementDto>> RemoveRating(string id, CancellationToken ct) =>
         Ok(await engagement.RemoveRatingAsync(id, ct));
 
+    [HttpPost("ratings/{ratingId}/report")]
+    [Authorize]
+    public async Task<ActionResult<RatingReportSubmittedDto>> ReportRating(string ratingId, ReportRatingRequest request, CancellationToken ct) =>
+        Ok(await engagement.ReportRatingAsync(ratingId, request, ct));
+
+    [HttpPost("{id}/report")]
+    [Authorize]
+    public async Task<ActionResult<BusinessReportSubmittedDto>> ReportBusiness(string id, SubmitBusinessReportRequest request, CancellationToken ct) =>
+        Ok(await reports.SubmitAsync(id, request, ct));
+
     [HttpGet("{id}/ratings")]
     [PageActivity("BusinessRatings")]
     public async Task<ActionResult<PagedResult<RatingDto>>> Ratings(
@@ -137,6 +148,39 @@ public sealed class AdminController(IAdminService admin) : ControllerBase
     [HttpPatch("claims/{id}/review")]
     public async Task<ActionResult<ClaimDto>> ReviewClaim(string id, AdminReviewClaimRequest request, CancellationToken ct) =>
         Ok(await admin.ReviewClaimAsync(id, request, ct));
+
+    [HttpGet("rating-reports")]
+    public async Task<ActionResult<PagedResult<AdminRatingReportDto>>> RatingReports([FromQuery] AdminRatingReportQuery query, CancellationToken ct) =>
+        Ok(await admin.GetRatingReportsAsync(query, ct));
+
+    [HttpPut("rating-reports/{id}")]
+    public async Task<ActionResult<AdminRatingReportDto>> UpdateRatingReport(string id, AdminUpdateRatingReportRequest request, CancellationToken ct) =>
+        Ok(await admin.UpdateRatingReportAsync(id, request, ct));
+
+    [HttpGet("business-reports")]
+    public async Task<ActionResult<PagedResult<AdminBusinessReportDto>>> BusinessReports([FromQuery] AdminBusinessReportQuery query, CancellationToken ct) =>
+        Ok(await admin.GetBusinessReportsAsync(query, ct));
+
+    [HttpDelete("business-reports/{id}")]
+    public async Task<IActionResult> DeleteBusinessReport(string id, CancellationToken ct)
+    {
+        await admin.DeleteBusinessReportAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPut("business-reports/{id}/status")]
+    public async Task<IActionResult> SetBusinessReportStatus(string id, [FromQuery] BusinessReportStatus status, CancellationToken ct)
+    {
+        await admin.SetBusinessReportStatusAsync(id, status, ct);
+        return NoContent();
+    }
+
+    [HttpPut("business-reports/{id}/business-status")]
+    public async Task<IActionResult> SetReportedBusinessStatus(string id, [FromQuery] bool isActive, CancellationToken ct)
+    {
+        await admin.SetReportedBusinessStatusAsync(id, isActive, ct);
+        return NoContent();
+    }
 }
 
 [ApiController]

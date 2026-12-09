@@ -1,0 +1,77 @@
+@page "/business-reports"
+@inject IBusinessReportsApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Business reports · Open Business Directory</PageTitle>
+<PageHeading Title="Business reports" Subtitle="Manage businesses reported as fraud, scam, fake or duplicate" />
+
+<MudTable T="AdminBusinessReportDto" @ref="_table" ServerData="LoadAsync" Hover="true" Elevation="1" HorizontalScrollbar="true">
+    <HeaderContent>
+        <MudTh>Business</MudTh><MudTh>Report type</MudTh><MudTh>Reporter</MudTh><MudTh>Status</MudTh><MudTh>Reported</MudTh><MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate Context="r">
+        <MudTd DataLabel="Business">
+            <b>@r.BusinessName</b>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Listing: @r.BusinessStatus</MudText>
+        </MudTd>
+        <MudTd DataLabel="Report type">@FormatReportType(r.ReportType)</MudTd>
+        <MudTd DataLabel="Reporter">
+            <div>@r.UserDisplayName</div>
+            @if (!string.IsNullOrWhiteSpace(r.Name)) { <div>@r.Name</div> }
+            @if (!string.IsNullOrWhiteSpace(r.Email)) { <MudText Typo="Typo.caption">@r.Email</MudText> }
+            @if (!string.IsNullOrWhiteSpace(r.Phone)) { <MudText Typo="Typo.caption">@r.Phone</MudText> }
+            @if (!string.IsNullOrWhiteSpace(r.Message)) { <MudText Typo="Typo.body2" Class="mt-1">@r.Message</MudText> }
+        </MudTd>
+        <MudTd DataLabel="Status"><StatusChip Status="@r.Status" /></MudTd>
+        <MudTd DataLabel="Reported">@Format.Relative(r.CreatedAt)</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudStack Row="true" Spacing="1">
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => SetStatusAsync(r, BusinessReportStatus.Reviewed)">Mark reviewed</MudButton>
+                <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" OnClick="() => SetBusinessStatusAsync(r, false)">Set inactive</MudButton>
+                <MudButton Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" OnClick="() => SetBusinessStatusAsync(r, true)">Set active</MudButton>
+                <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => DeleteAsync(r)">Delete report</MudButton>
+            </MudStack>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-6 mud-text-secondary">No business reports have been submitted.</MudText></NoRecordsContent>
+    <LoadingContent><MudText Class="pa-6 mud-text-secondary">Loading…</MudText></LoadingContent>
+    <PagerContent><MudTablePager PageSizeOptions="new[] { 10, 20, 50, 100 }" /></PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<AdminBusinessReportDto> _table = default!;
+
+    private async Task<TableData<AdminBusinessReportDto>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        var result = await Api.ListAsync(null, null, null, state.Page + 1, state.PageSize, ct);
+        return new TableData<AdminBusinessReportDto> { Items = result.Items, TotalItems = result.TotalCount };
+    }
+
+    private async Task SetStatusAsync(AdminBusinessReportDto report, BusinessReportStatus status)
+    {
+        await Api.SetStatusAsync(report.Id, status);
+        Snackbar.Add("Report marked reviewed.", Severity.Success);
+        await _table.ReloadServerData();
+    }
+
+    private async Task SetBusinessStatusAsync(AdminBusinessReportDto report, bool isActive)
+    {
+        await Api.SetBusinessStatusAsync(report.Id, isActive);
+        Snackbar.Add(isActive ? "Business set active." : "Business set inactive.", Severity.Success);
+        await _table.ReloadServerData();
+    }
+
+    private async Task DeleteAsync(AdminBusinessReportDto report)
+    {
+        await Api.DeleteAsync(report.Id);
+        Snackbar.Add("Business report deleted.", Severity.Success);
+        await _table.ReloadServerData();
+    }
+
+    private static string FormatReportType(string type) => type switch
+    {
+        "FraudScamFake" => "Fraud / Scam / Fake",
+        "Duplicate" => "Duplicate",
+        _ => type
+    };
+}

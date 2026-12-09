@@ -243,3 +243,72 @@ public sealed record DashboardDto(
     IReadOnlyList<BusinessSummaryDto> MostLiked,
     IReadOnlyList<BusinessSummaryDto> RecentBusinesses,
     IReadOnlyList<AdminUserDto> RecentUsers);
+
+public sealed record AdminRatingReportQuery
+{
+    public RatingReportStatus? Status { get; init; }
+    public string? Search { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed record AdminRatingReportDto(
+    string Id,
+    string RatingId,
+    string BusinessId,
+    string BusinessName,
+    string RatingUserId,
+    string RatingUserDisplayName,
+    int Rating,
+    string? Comment,
+    string ReporterUserId,
+    string ReporterDisplayName,
+    string? Reason,
+    string Status,
+    DateTime CreatedAt,
+    DateTime? ReviewedAt,
+    int RowVersion);
+
+public sealed record AdminUpdateRatingReportRequest
+{
+    public RatingReportStatus Status { get; init; }
+    public bool RemoveRating { get; init; }
+    public int RowVersion { get; init; }
+}
+
+public sealed record AdminBusinessReportQuery
+{
+    public string? Search { get; init; }
+    public BusinessReportStatus? Status { get; init; }
+    public BusinessReportType? ReportType { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed record AdminBusinessReportDto(
+    string Id,
+    string BusinessId,
+    string BusinessName,
+    string BusinessStatus,
+    string UserId,
+    string UserDisplayName,
+    string ReportType,
+    string? Name,
+    string? Email,
+    string? Phone,
+    string? Message,
+    string Status,
+    DateTime CreatedAt,
+    DateTime? ReviewedAt,
+    int RowVersion);
+
+public sealed record AdminBannerDto(string Id, string? Title, List<string> ImageUrls, bool IsActive, int SortOrder, int RowVersion, DateTime? UpdatedAt);
+
+public sealed record AdminBannerUpsertRequest
+{
+    public string? Title { get; init; }
+    public List<string> ImageObjectNames { get; init; } = [];
+    public bool IsActive { get; init; } = true;
+    public int SortOrder { get; init; }
+    public int RowVersion { get; init; }
+}

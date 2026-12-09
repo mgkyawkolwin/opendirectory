@@ -33,6 +33,9 @@ public static class GatewayExtensions
         MapCatalog(secured.MapGroup("/catalog"));
         MapActivity(secured.MapGroup("/activity"));
         MapSupport(secured.MapGroup("/support-messages"));
+        MapRatingReports(secured);
+        MapBusinessReports(secured);
+        MapBanners(secured);
 
         // Version of this host build (from <Version> in the Admin Host csproj). Anonymous so the menu can show it.
         root.MapGet("/version", () => Results.Ok(new AppVersionDto(
@@ -287,6 +290,75 @@ public static class GatewayExtensions
 
         group.MapPost("/{id}/replies", async (string id, AdminReplySupportRequest request, ISupportAdminService support, CancellationToken ct) =>
             Results.Ok(await support.ReplyAsync(id, request, ct)));
+    }
+
+    private static void MapRatingReports(RouteGroupBuilder group)
+    {
+        group.MapGet("/rating-reports", async (IAdminService admin, CancellationToken ct,
+            string? search, RatingReportStatus? status, int page = 1, int pageSize = 20) =>
+            Results.Ok(await admin.GetRatingReportsAsync(new AdminRatingReportQuery
+            {
+                Search = search,
+                Status = status,
+                Page = page,
+                PageSize = pageSize
+            }, ct)));
+
+        group.MapPut("/rating-reports/{id}", async (string id, AdminUpdateRatingReportRequest request,
+            IAdminService admin, CancellationToken ct) =>
+            Results.Ok(await admin.UpdateRatingReportAsync(id, request, ct)));
+    }
+
+    private static void MapBusinessReports(RouteGroupBuilder group)
+    {
+        group.MapGet("/business-reports", async (IAdminService admin, CancellationToken ct,
+            string? search, BusinessReportStatus? status, BusinessReportType? reportType, int page = 1, int pageSize = 20) =>
+            Results.Ok(await admin.GetBusinessReportsAsync(new AdminBusinessReportQuery
+            {
+                Search = search,
+                Status = status,
+                ReportType = reportType,
+                Page = page,
+                PageSize = pageSize
+            }, ct)));
+
+        group.MapDelete("/business-reports/{id}", async (string id, IAdminService admin, CancellationToken ct) =>
+        {
+            await admin.DeleteBusinessReportAsync(id, ct);
+            return Results.NoContent();
+        });
+
+        group.MapPut("/business-reports/{id}/status", async (string id, BusinessReportStatus status,
+            IAdminService admin, CancellationToken ct) =>
+        {
+            await admin.SetBusinessReportStatusAsync(id, status, ct);
+            return Results.NoContent();
+        });
+
+        group.MapPut("/business-reports/{id}/business-status", async (string id, bool isActive,
+            IAdminService admin, CancellationToken ct) =>
+        {
+            await admin.SetReportedBusinessStatusAsync(id, isActive, ct);
+            return Results.NoContent();
+        });
+    }
+
+    private static void MapBanners(RouteGroupBuilder group)
+    {
+        group.MapGet("/banners", async (IBannerService banners, CancellationToken ct) =>
+            Results.Ok(await banners.GetAllAsync(ct)));
+
+        group.MapPost("/banners", async (AdminBannerUpsertRequest request, IBannerService banners, CancellationToken ct) =>
+            Results.Ok(await banners.CreateAsync(request, ct)));
+
+        group.MapPut("/banners/{id}", async (string id, AdminBannerUpsertRequest request, IBannerService banners, CancellationToken ct) =>
+            Results.Ok(await banners.UpdateAsync(id, request, ct)));
+
+        group.MapDelete("/banners/{id}", async (string id, IBannerService banners, CancellationToken ct) =>
+        {
+            await banners.DeleteAsync(id, ct);
+            return Results.NoContent();
+        });
     }
 
     private sealed record BusinessMediaUploadForm(BusinessMediaKind Kind, IFormFile File);

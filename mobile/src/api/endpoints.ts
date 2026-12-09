@@ -3,6 +3,7 @@ import { config } from '@/config';
 import { request } from './client';
 import type {
   AuthResponse,
+  Banner,
   BusinessDetail,
   BusinessEngagement,
   BusinessInput,
@@ -15,6 +16,9 @@ import type {
   Country,
   PagedResult,
   Rating,
+  RatingReportSubmitted,
+  BusinessReportSubmitted,
+  BusinessReportType,
   SocialProvider,
   UploadedMedia,
   User,
@@ -197,4 +201,17 @@ export const businessApi = {
       screen: 'BusinessRatings',
       query: { page, pageSize: config.pageSize },
     }),
+
+  reportRating: (ratingId: string, reason?: string) =>
+    request<RatingReportSubmitted>(`/businesses/ratings/${ratingId}/report`, {
+      method: 'POST',
+      body: { reason: reason ?? null },
+    }),
+
+  reportBusiness: (id: string, body: { reportType: BusinessReportType; name: string | null; email: string | null; phone: string | null; message: string | null }) =>
+    request<BusinessReportSubmitted>(`/businesses/${id}/report`, { method: 'POST', body }),
+};
+
+export const bannerApi = {
+  list: () => request<Banner[]>('/banners', { screen: 'Home' }),
 };

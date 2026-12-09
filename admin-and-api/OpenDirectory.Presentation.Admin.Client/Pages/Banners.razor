@@ -1,0 +1,194 @@
+@page "/banners"
+@inject IBannersApi Api
+@inject IBusinessesApi MediaApi
+@inject ISnackbar Snackbar
+
+<PageTitle>Banners · Open Business Directory</PageTitle>
+<PageHeading Title="Banners" Subtitle="Upload promotional banners for the mobile app home screen" />
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4" Elevation="1">
+            <MudText Typo="Typo.h6" Class="mb-3">@(IsEdit ? "Edit banner entry" : "New banner entry")</MudText>
+            <MudTextField T="string" @bind-Value="_title" Label="Title (optional)" Variant="Variant.Outlined" MaxLength="200" />
+            <MudNumericField T="int" @bind-Value="_sortOrder" Label="Sort order" Variant="Variant.Outlined" Min="0" Max="100000" Class="mt-3" />
+            <MudSwitch T="bool" @bind-Value="_isActive" Label="Active" Color="Color.Success" UncheckedColor="Color.Default" Class="mt-2" />
+
+            <MudText Typo="Typo.subtitle2" Class="mt-3 mb-2">Images</MudText>
+            <InputFile OnChange="OnImagesSelectedAsync" accept="image/*" multiple disabled="@_busy" />
+
+            @if (_imageUrls.Count > 0)
+            {
+                <div class="obd-gallery-grid mt-3">
+                    @for (var i = 0; i < _imageUrls.Count; i++)
+                    {
+                        var index = i;
+                        <div class="obd-gallery-item">
+                            <MudIconButton Class="obd-gallery-delete" Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" OnClick="() => RemoveImage(index)" aria-label="Remove banner image" />
+                            <img class="obd-gallery-thumb" src="@_imageUrls[index]" alt="Banner image @(index + 1)" />
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mt-3">@_error</MudAlert>
+            }
+
+            <MudStack Row="true" Class="mt-4" Spacing="2">
+                @if (IsEdit)
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="ResetForm" Disabled="@_busy">Cancel</MudButton>
+                }
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_busy || _imageObjectNames.Count == 0)">
+                    @(IsEdit ? "Save changes" : "Create banner")
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        <MudTable T="AdminBannerDto" Items="_items" Loading="_loading" Hover="true" Elevation="1" HorizontalScrollbar="true">
+            <HeaderContent>
+                <MudTh>Preview</MudTh><MudTh>Title</MudTh><MudTh>Status</MudTh><MudTh>Order</MudTh><MudTh Style="text-align:right">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate Context="b">
+                <MudTd DataLabel="Preview">
+                    @if (b.ImageUrls.Count > 0)
+                    {
+                        <img src="@b.ImageUrls[0]" alt="Banner preview" style="width:120px;height:56px;object-fit:cover;border-radius:6px" />
+                        @if (b.ImageUrls.Count > 1) { <MudChip T="string" Size="Size.Small" Class="ml-2">@b.ImageUrls.Count images</MudChip> }
+                    }
+                </MudTd>
+                <MudTd DataLabel="Title">@(string.IsNullOrWhiteSpace(b.Title) ? "—" : b.Title)</MudTd>
+                <MudTd DataLabel="Status"><MudChip T="string" Size="Size.Small" Color="@(b.IsActive ? Color.Success : Color.Default)">@(b.IsActive ? "Active" : "Inactive")</MudChip></MudTd>
+                <MudTd DataLabel="Order">@b.SortOrder</MudTd>
+                <MudTd DataLabel="Actions" Style="text-align:right">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(b)" aria-label="Edit banner" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(b)" aria-label="Delete banner" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText Class="pa-6 mud-text-secondary">No banners yet. Upload the first one.</MudText></NoRecordsContent>
+        </MudTable>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<AdminBannerDto> _items = [];
+    private readonly List<string> _imageObjectNames = [];
+    private readonly List<string> _imageUrls = [];
+    private string? _title;
+    private bool _isActive = true;
+    private int _sortOrder;
+    private bool _loading;
+    private bool _busy;
+    private string? _error;
+    private AdminBannerDto? _edit;
+
+    private bool IsEdit => _edit is not null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _items = await Api.ListAsync(); }
+        catch (ApiException ex) { _error = ex.Display; }
+        finally { _loading = false; }
+    }
+
+    private async Task OnImagesSelectedAsync(InputFileChangeEventArgs args)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            foreach (var file in args.GetMultipleFiles(20))
+            {
+                if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    Snackbar.Add($"Skipped {file.Name}: only images are allowed.", Severity.Warning);
+                    continue;
+                }
+
+                await using var stream = file.OpenReadStream(15 * 1024 * 1024);
+                var uploaded = await MediaApi.UploadMediaAsync(BusinessMediaKind.Banner, file.Name, file.ContentType, stream);
+                _imageObjectNames.Add(uploaded.ObjectName);
+                _imageUrls.Add(uploaded.SignedUrl);
+            }
+        }
+        catch (ApiException ex) { _error = ex.Display; }
+        finally { _busy = false; }
+    }
+
+    private void RemoveImage(int index)
+    {
+        if (index < 0 || index >= _imageObjectNames.Count) return;
+        _imageObjectNames.RemoveAt(index);
+        _imageUrls.RemoveAt(index);
+    }
+
+    private void EditAsync(AdminBannerDto banner)
+    {
+        _edit = banner;
+        _title = banner.Title;
+        _isActive = banner.IsActive;
+        _sortOrder = banner.SortOrder;
+        _imageObjectNames.Clear();
+        _imageUrls.Clear();
+
+        // The DTO exposes signed URLs. For edit, convert only by keeping existing URLs;
+        // the service converts signed URLs back to object names through urlSigner.
+        _imageUrls.AddRange(banner.ImageUrls);
+        _imageObjectNames.AddRange(banner.ImageUrls);
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var request = new AdminBannerUpsertRequest
+            {
+                Title = _title,
+                ImageObjectNames = _imageObjectNames.ToList(),
+                IsActive = _isActive,
+                SortOrder = _sortOrder,
+                RowVersion = _edit?.RowVersion ?? 0
+            };
+            if (IsEdit) await Api.UpdateAsync(_edit!.Id, request);
+            else await Api.CreateAsync(request);
+            Snackbar.Add(IsEdit ? "Banner updated." : "Banner created.", Severity.Success);
+            ResetForm();
+            await LoadAsync();
+        }
+        catch (ApiException ex) { _error = ex.Display; }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync(AdminBannerDto banner)
+    {
+        try
+        {
+            await Api.DeleteAsync(banner.Id);
+            Snackbar.Add("Banner deleted.", Severity.Success);
+            if (_edit?.Id == banner.Id) ResetForm();
+            await LoadAsync();
+        }
+        catch (ApiException ex) { _error = ex.Display; }
+    }
+
+    private void ResetForm()
+    {
+        _edit = null;
+        _title = null;
+        _isActive = true;
+        _sortOrder = 0;
+        _imageObjectNames.Clear();
+        _imageUrls.Clear();
+        _error = null;
+    }
+}

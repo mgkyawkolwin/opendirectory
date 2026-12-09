@@ -22,6 +22,9 @@ public sealed partial class AppDbContext(DbContextOptions<AppDbContext> options,
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportReply> SupportReplies => Set<SupportReply>();
     public DbSet<PageActivityLog> PageActivityLogs => Set<PageActivityLog>();
+    public DbSet<BusinessReport> BusinessReports => Set<BusinessReport>();
+    public DbSet<RatingReport> RatingReports => Set<RatingReport>();
+    public DbSet<BannerEntry> BannerEntries => Set<BannerEntry>();
 
     private DateTime Now => clock?.UtcNow ?? DateTime.UtcNow;
 

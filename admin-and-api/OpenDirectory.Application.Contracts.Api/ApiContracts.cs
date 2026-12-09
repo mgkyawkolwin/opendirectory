@@ -310,3 +310,23 @@ public sealed record ClaimListRequest
 }
 
 public sealed record MapLinkPreviewResponse(string? ImageUrl);
+
+public sealed record ReportRatingRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed record RatingReportSubmittedDto(string Id, string Status);
+
+public sealed record SubmitBusinessReportRequest
+{
+    public BusinessReportType ReportType { get; init; }
+    public string? Name { get; init; }
+    public string? Email { get; init; }
+    public string? Phone { get; init; }
+    public string? Message { get; init; }
+}
+
+public sealed record BusinessReportSubmittedDto(string Id, DateTime CreatedAt);
+
+public sealed record BannerDto(string Id, string? Title, List<string> ImageUrls, int SortOrder);

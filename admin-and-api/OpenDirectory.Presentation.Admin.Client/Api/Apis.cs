@@ -74,6 +74,28 @@ public interface ISupportMessagesApi
     Task<SupportMessageDetailDto> ReplyAsync(string id, string message, CancellationToken ct = default);
 }
 
+public interface IRatingReportsApi
+{
+    Task<PagedResult<AdminRatingReportDto>> ListAsync(string? search, RatingReportStatus? status, int page, int pageSize, CancellationToken ct = default);
+    Task<AdminRatingReportDto> UpdateAsync(string id, AdminUpdateRatingReportRequest request, CancellationToken ct = default);
+}
+
+public interface IBusinessReportsApi
+{
+    Task<PagedResult<AdminBusinessReportDto>> ListAsync(string? search, BusinessReportStatus? status, BusinessReportType? reportType, int page, int pageSize, CancellationToken ct = default);
+    Task DeleteAsync(string id, CancellationToken ct = default);
+    Task SetStatusAsync(string id, BusinessReportStatus status, CancellationToken ct = default);
+    Task SetBusinessStatusAsync(string id, bool isActive, CancellationToken ct = default);
+}
+
+public interface IBannersApi
+{
+    Task<IReadOnlyList<AdminBannerDto>> ListAsync(CancellationToken ct = default);
+    Task<AdminBannerDto> CreateAsync(AdminBannerUpsertRequest request, CancellationToken ct = default);
+    Task<AdminBannerDto> UpdateAsync(string id, AdminBannerUpsertRequest request, CancellationToken ct = default);
+    Task DeleteAsync(string id, CancellationToken ct = default);
+}
+
 public sealed class DashboardApi(GatewayClient client) : IDashboardApi
 {
     public Task<DashboardDto> GetAsync(int days, CancellationToken ct = default) =>
@@ -166,6 +188,16 @@ public sealed class BusinessesApi(GatewayClient client) : IBusinessesApi
         client.GetAsync<PagedResult<RatingDto>>($"businesses/{id}/ratings?page={page}&pageSize={pageSize}", ct);
 }
 
+public sealed class RatingReportsApi(GatewayClient client) : IRatingReportsApi
+{
+    public Task<PagedResult<AdminRatingReportDto>> ListAsync(string? search, RatingReportStatus? status, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<AdminRatingReportDto>>("rating-reports" + GatewayClient.Query(
+            ("search", search), ("status", status), ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task<AdminRatingReportDto> UpdateAsync(string id, AdminUpdateRatingReportRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminRatingReportDto>($"rating-reports/{id}", request, ct);
+}
+
 public sealed class CatalogApi(GatewayClient client) : ICatalogApi
 {
     public Task<IReadOnlyList<CategoryDto>> CategoriesAsync(CancellationToken ct = default) =>
@@ -217,4 +249,35 @@ public sealed class SupportMessagesApi(GatewayClient client) : ISupportMessagesA
 
     public Task<SupportMessageDetailDto> ReplyAsync(string id, string message, CancellationToken ct = default) =>
         client.PostAsync<SupportMessageDetailDto>($"support-messages/{id}/replies", new AdminReplySupportRequest { Message = message }, ct);
+}
+
+public sealed class BusinessReportsApi(GatewayClient client) : IBusinessReportsApi
+{
+    public Task<PagedResult<AdminBusinessReportDto>> ListAsync(string? search, BusinessReportStatus? status, BusinessReportType? reportType, int page, int pageSize, CancellationToken ct = default) =>
+        client.GetAsync<PagedResult<AdminBusinessReportDto>>("business-reports" + GatewayClient.Query(
+            ("search", search), ("status", status), ("reportType", reportType), ("page", page), ("pageSize", pageSize)), ct);
+
+    public Task DeleteAsync(string id, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Delete, $"business-reports/{id}", null, ct);
+
+    public Task SetStatusAsync(string id, BusinessReportStatus status, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Put, $"business-reports/{id}/status?status={status}", null, ct);
+
+    public Task SetBusinessStatusAsync(string id, bool isActive, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Put, $"business-reports/{id}/business-status?isActive={isActive.ToString().ToLowerInvariant()}", null, ct);
+}
+
+public sealed class BannersApi(GatewayClient client) : IBannersApi
+{
+    public Task<IReadOnlyList<AdminBannerDto>> ListAsync(CancellationToken ct = default) =>
+        client.GetAsync<IReadOnlyList<AdminBannerDto>>("banners", ct);
+
+    public Task<AdminBannerDto> CreateAsync(AdminBannerUpsertRequest request, CancellationToken ct = default) =>
+        client.PostAsync<AdminBannerDto>("banners", request, ct);
+
+    public Task<AdminBannerDto> UpdateAsync(string id, AdminBannerUpsertRequest request, CancellationToken ct = default) =>
+        client.PutAsync<AdminBannerDto>($"banners/{id}", request, ct);
+
+    public Task DeleteAsync(string id, CancellationToken ct = default) =>
+        client.SendAsync(HttpMethod.Delete, $"banners/{id}", null, ct);
 }

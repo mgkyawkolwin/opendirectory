@@ -99,6 +99,11 @@ public interface IEngagementRepository
     Task<BusinessLike?> FindLikeAsync(string businessId, string userId, CancellationToken ct);
     Task<BusinessFavorite?> FindFavoriteAsync(string businessId, string userId, CancellationToken ct);
     Task<BusinessRating?> FindRatingAsync(string businessId, string userId, CancellationToken ct);
+    Task<BusinessRating?> GetRatingAsync(string ratingId, CancellationToken ct);
+    Task<RatingReport?> FindRatingReportAsync(string ratingId, string reporterUserId, CancellationToken ct);
+    Task<RatingReport?> GetRatingReportAsync(string id, CancellationToken ct);
+    void Add(RatingReport report);
+    Task<PagedResult<AdminRatingReportDto>> SearchRatingReportsAsync(AdminRatingReportQuery query, CancellationToken ct);
     void Add(BusinessLike like);
     void Add(BusinessFavorite favorite);
     void Add(BusinessRating rating);
@@ -167,4 +172,21 @@ public interface IDashboardRepository
 
     /// <summary>Activity based breakdowns honour [from, to); the others describe the current totals.</summary>
     Task<IReadOnlyList<LabelValue>> GetBreakdownAsync(DashboardBreakdown breakdown, DateTime from, DateTime to, int limit, CancellationToken ct);
+}
+
+public interface IBusinessReportRepository
+{
+    void Add(BusinessReport report);
+    Task<BusinessReport?> GetByIdAsync(string id, CancellationToken ct);
+    void Remove(BusinessReport report);
+    Task<PagedResult<AdminBusinessReportDto>> SearchAsync(AdminBusinessReportQuery query, CancellationToken ct);
+}
+
+public interface IBannerRepository
+{
+    Task<IReadOnlyList<BannerDto>> GetActiveAsync(CancellationToken ct);
+    Task<IReadOnlyList<AdminBannerDto>> GetAllAsync(CancellationToken ct);
+    Task<BannerEntry?> GetByIdAsync(string id, CancellationToken ct);
+    void Add(BannerEntry entry);
+    void Remove(BannerEntry entry);
 }
